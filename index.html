@@ -748,25 +748,25 @@
 
     <!-- 2. Core Hero Card: Automotive Speedometer Gauge -->
     <section class="hero-card" id="hero-card" role="button" tabindex="0" aria-label="今日熱量與營養總覽，點擊查看計算明細">
-      <div class="hero-top" style="align-items:center;">
-        <div style="font-size:0.75rem;color:var(--text-muted);font-weight:700;letter-spacing:0.5px;">⚡ METABOLIC GAUGE</div>
-        <div class="hero-badges" style="flex-direction:row;flex-wrap:wrap;justify-content:flex-end;max-width:72%;">
+      <div class="hero-top" style="align-items:center;gap:6px;">
+        <div style="font-size:0.72rem;color:var(--text-muted);font-weight:700;letter-spacing:0.3px;white-space:nowrap;flex-shrink:0;">⚡ METABOLIC GAUGE</div>
+        <div class="hero-badges" style="flex-direction:row;flex-wrap:wrap;justify-content:flex-end;flex:1;min-width:0;">
           <button type="button" class="pill-btn" id="btn-day-mode">
             🌿 休息日
           </button>
           <button type="button" class="pill-btn deficit" id="btn-deficit-pill">
-            🎯 赤字 -300 ✎
+            🎯 期望赤字 -300 ✎
           </button>
         </div>
       </div>
 
-      <!-- Car Speedometer SVG -->
-      <div class="gauge-wrap" style="position:relative;width:100%;max-width:270px;margin:4px auto 6px;display:flex;flex-direction:column;align-items:center;">
-        <svg viewBox="0 0 260 168" style="width:100%;height:auto;overflow:visible;">
+      <!-- Car Speedometer SVG (Shifted slightly left to balance right budget callout) -->
+      <div class="gauge-wrap" style="position:relative;width:100%;max-width:292px;margin:6px auto 8px;padding-right:26px;display:flex;flex-direction:column;align-items:center;">
+        <svg viewBox="0 0 280 174" style="width:100%;height:auto;overflow:visible;">
           <defs>
             <linearGradient id="kcalGaugeGrad" x1="0%" y1="100%" x2="100%" y2="0%">
               <stop offset="0%" stop-color="#34D399"/>
-              <stop offset="65%" stop-color="#FBBF24"/>
+              <stop offset="68%" stop-color="#FBBF24"/>
               <stop offset="100%" stop-color="#F87171"/>
             </linearGradient>
             <filter id="needleGlow" x="-30%" y="-30%" width="160%" height="160%">
@@ -782,25 +782,29 @@
           <!-- Tick marks -->
           <g id="kcal-ticks" stroke="rgba(255,255,255,0.28)" stroke-width="1.5"></g>
           <!-- Scale Labels -->
-          <text x="38" y="162" fill="#94A3B8" font-size="9" font-weight="700" text-anchor="end">0</text>
-          <text x="130" y="14" fill="#94A3B8" font-size="9" font-weight="700" text-anchor="middle">50%</text>
-          <text x="222" y="162" fill="#F87171" font-size="9" font-weight="700" text-anchor="start">MAX</text>
-          <!-- Needle -->
-          <g id="kcal-needle" transform="rotate(-120 130 118)" style="transition: transform 0.45s cubic-bezier(0.22,1,0.36,1);" filter="url(#needleGlow)">
-            <polygon points="127.5,118 130,32 132.5,118" fill="#34D399"/>
-            <circle cx="130" cy="118" r="7" fill="#0B1713" stroke="#34D399" stroke-width="2.5"/>
-          </g>
-        </svg>
+          <text x="38" y="164" fill="#94A3B8" font-size="9.5" font-weight="700" text-anchor="end">0</text>
+          <text x="219" y="164" fill="#F87171" font-size="9.5" font-weight="700" text-anchor="start">MAX</text>
 
-        <!-- Digital Cluster Readout inside Dial -->
-        <div style="position:absolute;bottom:2px;left:0;right:0;text-align:center;pointer-events:none;">
-          <div style="font-size:0.68rem;color:var(--text-muted);font-weight:600;">今日剩餘熱量</div>
-          <div style="display:flex;align-items:baseline;justify-content:center;gap:4px;">
-            <span class="hero-kcal" id="hero-remaining" style="font-size:2.05rem;font-variant-numeric:tabular-nums;">1454</span>
-            <span class="hero-unit" style="font-size:0.78rem;">kcal</span>
-          </div>
-          <div id="hero-budget-sub" style="font-size:0.68rem;color:var(--text-muted);font-variant-numeric:tabular-nums;">已用 0 / 預算 1754 kcal</div>
-        </div>
+          <!-- Budget Reference Dashed Line & Value at 80% Arc (342 deg) -->
+          <line x1="130" y1="118" x2="233" y2="85" stroke="#FBBF24" stroke-width="1.5" stroke-dasharray="4 3" opacity="0.9"/>
+          <circle cx="221.3" cy="88.3" r="3.5" fill="#FBBF24"/>
+          <text id="gauge-budget-val" x="237" y="84" fill="#FBBF24" font-size="12" font-weight="800" text-anchor="start">1754</text>
+          <text x="237" y="95" fill="#94A3B8" font-size="8.5" font-weight="600" text-anchor="start">預算</text>
+
+          <!-- Remaining Kcal Display in Clean Upper Open Dial Space -->
+          <text x="130" y="64" fill="#94A3B8" font-size="9.5" font-weight="600" text-anchor="middle">今日剩餘熱量</text>
+          <text id="hero-remaining" x="130" y="90" fill="#34D399" font-size="26" font-weight="800" text-anchor="middle" style="font-variant-numeric:tabular-nums;">1454</text>
+          <text x="130" y="102" fill="#94A3B8" font-size="9" font-weight="700" text-anchor="middle">kcal</text>
+
+          <!-- Needle (Semi-transparent blade so upper readout stays crisp) -->
+          <g id="kcal-needle" transform="rotate(-120 130 118)" style="transition: transform 0.45s cubic-bezier(0.22,1,0.36,1);" filter="url(#needleGlow)">
+            <polygon points="127.8,118 130,34 132.2,118" fill="#34D399" fill-opacity="0.88"/>
+            <circle cx="130" cy="118" r="6.5" fill="#0B1713" stroke="#34D399" stroke-width="2.5"/>
+          </g>
+
+          <!-- Consumed / Budget Sub-readout at Bottom Opening -->
+          <text id="hero-budget-sub" x="130" y="154" fill="#94A3B8" font-size="10.5" font-weight="600" text-anchor="middle" style="font-variant-numeric:tabular-nums;">已用 0 / 預算 1754 kcal</text>
+        </svg>
       </div>
 
       <div class="macros-row">
@@ -1343,25 +1347,31 @@
         banner.classList.add('hidden');
       }
 
-      // Hero Speedometer Gauge
+      // Hero Speedometer Gauge (Budget = 80% of dial; 80%~100% is redline zone)
       const remEl = document.getElementById('hero-remaining');
-      remEl.textContent = Math.round(sum.remaining);
-      remEl.classList.toggle('over', sum.remaining < 0);
+      const remRounded = Math.round(sum.remaining);
+      remEl.textContent = remRounded;
+      const nColor = remRounded < 0 ? '#F87171' : (sum.consumed.kcal / sum.targetKcal > 0.85 ? '#FBBF24' : '#34D399');
+      remEl.setAttribute('fill', nColor);
+
+      const budgetValEl = document.getElementById('gauge-budget-val');
+      if (budgetValEl) budgetValEl.textContent = sum.targetKcal;
       document.getElementById('hero-budget-sub').textContent = `已用 ${Math.round(sum.consumed.kcal)} / 預算 ${sum.targetKcal} kcal`;
 
-      const ratio = Math.max(0, Math.min(1, sum.consumed.kcal / sum.targetKcal));
+      // Scale ratio: 100% of targetKcal maps to 0.80 of the 240-deg arc (where the dashed budget line sits)
+      const rawRatio = sum.consumed.kcal / sum.targetKcal;
+      const dialRatio = Math.max(0, Math.min(1, rawRatio * 0.80));
       const arcLen = 402.12; // 240 deg * pi/180 * 96
       const progArc = document.getElementById('kcal-prog-arc');
       if (progArc) {
-        progArc.style.strokeDashoffset = `${arcLen * (1 - ratio)}`;
+        progArc.style.strokeDashoffset = `${arcLen * (1 - dialRatio)}`;
       }
       const needle = document.getElementById('kcal-needle');
       if (needle) {
-        const deg = -120 + (ratio * 240);
+        const deg = -120 + (dialRatio * 240);
         needle.setAttribute('transform', `rotate(${deg.toFixed(1)} 130 118)`);
         const poly = needle.querySelector('polygon');
         const circ = needle.querySelector('circle');
-        const nColor = sum.remaining < 0 ? '#F87171' : (ratio > 0.85 ? '#FBBF24' : '#34D399');
         if (poly) poly.setAttribute('fill', nColor);
         if (circ) circ.setAttribute('stroke', nColor);
       }
@@ -1377,7 +1387,7 @@
       }
 
       // Deficit Pill
-      document.getElementById('btn-deficit-pill').textContent = `🎯 赤字 -${sum.deficit} kcal ✎`;
+      document.getElementById('btn-deficit-pill').textContent = `🎯 期望赤字 -${sum.deficit} kcal ✎`;
 
       // Macros
       document.getElementById('macro-p-text').textContent = `${Math.round(sum.consumed.p)}/${sum.targetP}g`;

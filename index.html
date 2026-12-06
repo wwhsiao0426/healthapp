@@ -746,29 +746,61 @@
       <button type="button" class="btn btn-primary btn-sm" id="btn-alert-setup">設定</button>
     </div>
 
-    <!-- 2. Core Hero Card (Tap to view breakdown & food list) -->
+    <!-- 2. Core Hero Card: Automotive Speedometer Gauge -->
     <section class="hero-card" id="hero-card" role="button" tabindex="0" aria-label="今日熱量與營養總覽，點擊查看計算明細">
-      <div class="hero-top">
-        <div>
-          <div class="hero-label">今日剩餘熱量預算</div>
-          <div class="hero-kcal-row">
-            <span class="hero-kcal" id="hero-remaining">1454</span>
-            <span class="hero-unit">kcal</span>
-          </div>
-        </div>
-
-        <div class="hero-badges">
+      <div class="hero-top" style="align-items:center;">
+        <div style="font-size:0.75rem;color:var(--text-muted);font-weight:700;letter-spacing:0.5px;">⚡ METABOLIC GAUGE</div>
+        <div class="hero-badges" style="flex-direction:row;flex-wrap:wrap;justify-content:flex-end;max-width:72%;">
           <button type="button" class="pill-btn" id="btn-day-mode">
             🌿 休息日
           </button>
           <button type="button" class="pill-btn deficit" id="btn-deficit-pill">
-            🎯 赤字 -300 kcal ✎
+            🎯 赤字 -300 ✎
           </button>
         </div>
       </div>
 
-      <div class="progress-track">
-        <div class="progress-fill" id="hero-progress" style="width: 0%"></div>
+      <!-- Car Speedometer SVG -->
+      <div class="gauge-wrap" style="position:relative;width:100%;max-width:270px;margin:4px auto 6px;display:flex;flex-direction:column;align-items:center;">
+        <svg viewBox="0 0 260 168" style="width:100%;height:auto;overflow:visible;">
+          <defs>
+            <linearGradient id="kcalGaugeGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#34D399"/>
+              <stop offset="65%" stop-color="#FBBF24"/>
+              <stop offset="100%" stop-color="#F87171"/>
+            </linearGradient>
+            <filter id="needleGlow" x="-30%" y="-30%" width="160%" height="160%">
+              <feDropShadow dx="0" dy="0" stdDeviation="2.5" flood-color="#34D399" flood-opacity="0.75"/>
+            </filter>
+          </defs>
+          <!-- Outer bezel -->
+          <path d="M 32 142 A 104 104 0 1 1 228 142" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="18" stroke-linecap="round"/>
+          <!-- Track Arc (240 deg: from 150deg to 390deg, radius 96, center 130,118) -->
+          <path id="kcal-track-arc" d="M 46.86 166 A 96 96 0 1 1 213.14 166" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="12" stroke-linecap="round"/>
+          <!-- Active Progress Arc -->
+          <path id="kcal-prog-arc" d="M 46.86 166 A 96 96 0 1 1 213.14 166" fill="none" stroke="url(#kcalGaugeGrad)" stroke-width="12" stroke-linecap="round" stroke-dasharray="402.12" stroke-dashoffset="402.12" style="transition: stroke-dashoffset 0.45s cubic-bezier(0.22,1,0.36,1);"/>
+          <!-- Tick marks -->
+          <g id="kcal-ticks" stroke="rgba(255,255,255,0.28)" stroke-width="1.5"></g>
+          <!-- Scale Labels -->
+          <text x="38" y="162" fill="#94A3B8" font-size="9" font-weight="700" text-anchor="end">0</text>
+          <text x="130" y="14" fill="#94A3B8" font-size="9" font-weight="700" text-anchor="middle">50%</text>
+          <text x="222" y="162" fill="#F87171" font-size="9" font-weight="700" text-anchor="start">MAX</text>
+          <!-- Needle -->
+          <g id="kcal-needle" transform="rotate(-120 130 118)" style="transition: transform 0.45s cubic-bezier(0.22,1,0.36,1);" filter="url(#needleGlow)">
+            <polygon points="127.5,118 130,32 132.5,118" fill="#34D399"/>
+            <circle cx="130" cy="118" r="7" fill="#0B1713" stroke="#34D399" stroke-width="2.5"/>
+          </g>
+        </svg>
+
+        <!-- Digital Cluster Readout inside Dial -->
+        <div style="position:absolute;bottom:2px;left:0;right:0;text-align:center;pointer-events:none;">
+          <div style="font-size:0.68rem;color:var(--text-muted);font-weight:600;">今日剩餘熱量</div>
+          <div style="display:flex;align-items:baseline;justify-content:center;gap:4px;">
+            <span class="hero-kcal" id="hero-remaining" style="font-size:2.05rem;font-variant-numeric:tabular-nums;">1454</span>
+            <span class="hero-unit" style="font-size:0.78rem;">kcal</span>
+          </div>
+          <div id="hero-budget-sub" style="font-size:0.68rem;color:var(--text-muted);font-variant-numeric:tabular-nums;">已用 0 / 預算 1754 kcal</div>
+        </div>
       </div>
 
       <div class="macros-row">
@@ -797,14 +829,14 @@
         </div>
       </div>
 
-      <div class="hero-hint">點擊卡片查看 BMR 公式拆解與今日明細 ›</div>
+      <div class="hero-hint">點擊儀表板查看 BMR 公式拆解與今日明細 ›</div>
     </section>
 
     <!-- 3. Dual Primary Action Buttons -->
     <section class="action-grid">
       <button type="button" class="main-action-btn btn-food-log" id="btn-food-entry">
         <span>🍽️ 飲食紀錄 <span id="food-count-badge">(0)</span></span>
-        <span class="action-sub">查看清單・拍照・語音・手動</span>
+        <span class="action-sub">清單・拍照・語音・文字・手動</span>
       </button>
 
       <button type="button" class="main-action-btn btn-ai-rec" id="btn-ai-recommend">
@@ -813,20 +845,32 @@
       </button>
     </section>
 
-    <!-- 4. Single-row Water Shortcut Bar -->
-    <section class="water-bar">
-      <div class="water-info">
-        <div class="water-text">
-          <span>💧 喝水 <span id="water-val">0</span> / <span id="water-goal">2500</span> ml</span>
-        </div>
-        <div class="water-mini-track">
-          <div class="progress-fill water" id="water-bar-fill" style="width: 0%"></div>
-        </div>
+    <!-- 4. Hydration Sub-Gauge & Custom CC Input -->
+    <section class="water-bar" style="padding:10px 12px;gap:10px;">
+      <!-- Mini Automotive Coolant/Water Dial -->
+      <div style="position:relative;width:86px;height:62px;flex-shrink:0;display:flex;align-items:center;justify-content:center;">
+        <svg viewBox="0 0 110 78" style="width:100%;height:100%;overflow:visible;">
+          <path d="M 18 68 A 42 42 0 1 1 92 68" fill="none" stroke="rgba(56,189,248,0.16)" stroke-width="8" stroke-linecap="round"/>
+          <path id="water-prog-arc" d="M 18 68 A 42 42 0 1 1 92 68" fill="none" stroke="#38BDF8" stroke-width="8" stroke-linecap="round" stroke-dasharray="175.93" stroke-dashoffset="175.93" style="transition: stroke-dashoffset 0.4s ease;"/>
+          <g id="water-needle" transform="rotate(-120 55 48)" style="transition: transform 0.4s ease;">
+            <polygon points="53.8,48 55,14 56.2,48" fill="#7DD3FC"/>
+            <circle cx="55" cy="48" r="4" fill="#0B1713" stroke="#38BDF8" stroke-width="2"/>
+          </g>
+          <text x="14" y="75" fill="#94A3B8" font-size="8" font-weight="700">E</text>
+          <text x="90" y="75" fill="#38BDF8" font-size="8" font-weight="700">F</text>
+        </svg>
       </div>
-      <div class="water-btns">
-        <button type="button" class="w-btn" data-ml="250">+250</button>
-        <button type="button" class="w-btn" data-ml="500">+500</button>
-        <button type="button" class="w-btn undo" id="btn-water-undo" title="復原上一筆飲水">↩</button>
+
+      <div class="water-info" style="gap:6px;">
+        <div class="water-text" style="justify-content:space-between;">
+          <span>💧 喝水 <span id="water-val">0</span> / <span id="water-goal">2500</span> cc</span>
+          <button type="button" class="w-btn undo" id="btn-water-undo" title="復原上一筆飲水">↩</button>
+        </div>
+        <div class="water-btns" style="flex-wrap:wrap;gap:5px;">
+          <button type="button" class="w-btn" data-ml="250">+250</button>
+          <button type="button" class="w-btn" data-ml="500">+500</button>
+          <button type="button" class="w-btn" id="btn-water-custom" style="background:rgba(52,211,153,0.14);border-color:rgba(52,211,153,0.4);color:var(--primary);">+自訂cc</button>
+        </div>
       </div>
     </section>
   </div>
@@ -1299,15 +1343,28 @@
         banner.classList.add('hidden');
       }
 
-      // Hero Card
+      // Hero Speedometer Gauge
       const remEl = document.getElementById('hero-remaining');
       remEl.textContent = Math.round(sum.remaining);
       remEl.classList.toggle('over', sum.remaining < 0);
+      document.getElementById('hero-budget-sub').textContent = `已用 ${Math.round(sum.consumed.kcal)} / 預算 ${sum.targetKcal} kcal`;
 
-      const pct = Math.min(100, Math.round((sum.consumed.kcal / sum.targetKcal) * 100));
-      const progEl = document.getElementById('hero-progress');
-      progEl.style.width = `${pct}%`;
-      progEl.classList.toggle('over', sum.remaining < 0);
+      const ratio = Math.max(0, Math.min(1, sum.consumed.kcal / sum.targetKcal));
+      const arcLen = 402.12; // 240 deg * pi/180 * 96
+      const progArc = document.getElementById('kcal-prog-arc');
+      if (progArc) {
+        progArc.style.strokeDashoffset = `${arcLen * (1 - ratio)}`;
+      }
+      const needle = document.getElementById('kcal-needle');
+      if (needle) {
+        const deg = -120 + (ratio * 240);
+        needle.setAttribute('transform', `rotate(${deg.toFixed(1)} 130 118)`);
+        const poly = needle.querySelector('polygon');
+        const circ = needle.querySelector('circle');
+        const nColor = sum.remaining < 0 ? '#F87171' : (ratio > 0.85 ? '#FBBF24' : '#34D399');
+        if (poly) poly.setAttribute('fill', nColor);
+        if (circ) circ.setAttribute('stroke', nColor);
+      }
 
       // Day Mode Pill
       const modeBtn = document.getElementById('btn-day-mode');
@@ -1335,11 +1392,21 @@
       // Food Count Badge
       document.getElementById('food-count-badge').textContent = `(${day.foods.length})`;
 
-      // Water Bar
+      // Water Sub-Gauge
       const wGoal = Number(p.waterGoal) || 2500;
       document.getElementById('water-val').textContent = sum.waterTotal;
       document.getElementById('water-goal').textContent = wGoal;
-      document.getElementById('water-bar-fill').style.width = `${Math.min(100, (sum.waterTotal / wGoal) * 100)}%`;
+      const wRatio = Math.max(0, Math.min(1, sum.waterTotal / wGoal));
+      const wArcLen = 175.93; // 240 deg * pi/180 * 42
+      const wArc = document.getElementById('water-prog-arc');
+      if (wArc) {
+        wArc.style.strokeDashoffset = `${wArcLen * (1 - wRatio)}`;
+      }
+      const wNeedle = document.getElementById('water-needle');
+      if (wNeedle) {
+        const wDeg = -120 + (wRatio * 240);
+        wNeedle.setAttribute('transform', `rotate(${wDeg.toFixed(1)} 55 48)`);
+      }
     }
 
     // ==========================================
@@ -1432,7 +1499,7 @@
         <div class="row-2">
           <div class="field">
             <label>姓名 / 暱稱 *</label>
-            <input type="text" class="input" id="ob-name" placeholder="例如：蕭文維" value="${p.name}">
+            <input type="text" class="input" id="ob-name" placeholder="請輸入姓名或暱稱" value="${p.name}">
           </div>
           <div class="field">
             <label>生理性別</label>
@@ -1478,10 +1545,7 @@
           <div id="ob-key-verify-status" style="font-size:12px;margin-top:2px;"></div>
         </div>
 
-        <div class="field">
-          <label>Google Drive 同步網址 (選填，自動建表備份)</label>
-          <input type="url" class="input" id="ob-gas" placeholder="https://script.google.com/macros/s/..." value="${p.gasWebAppUrl}">
-        </div>
+
 
         <button type="button" class="btn btn-primary btn-block" id="btn-ob-save">完成設定並開始使用</button>
       `, true);
@@ -1519,7 +1583,7 @@
           weight: Number(document.getElementById('ob-weight').value) || 70,
           deficit: Number(document.getElementById('ob-deficit').value) || 0,
           geminiApiKey: document.getElementById('ob-apikey').value.trim(),
-          gasWebAppUrl: document.getElementById('ob-gas').value.trim(),
+          gasWebAppUrl: state.profile.gasWebAppUrl || DEFAULT_GAS_URL,
           lastWeightUpdate: todayStr()
         };
 
@@ -1855,15 +1919,19 @@
               <span class="method-title">📸 AI 拍照辨識</span>
               <span class="method-sub">餐點或營養成分表皆可</span>
             </button>
+            <button type="button" class="method-card" id="m-voice">
+              <span class="method-title">🎤 語音辨識記</span>
+              <span class="method-sub">直接開口說出吃了什麼</span>
+            </button>
             <button type="button" class="method-card" id="m-text">
-              <span class="method-title">🗣️ 語音 / 文字記</span>
-              <span class="method-sub">輸入一句話自動分析</span>
+              <span class="method-title">⌨️ 文字敘述記</span>
+              <span class="method-sub">打字描述由 AI 算熱量</span>
             </button>
             <button type="button" class="method-card" id="m-manual">
               <span class="method-title">✏️ 手動輸入</span>
               <span class="method-sub">直接填寫熱量與營養</span>
             </button>
-            <button type="button" class="method-card" id="m-quick">
+            <button type="button" class="method-card" id="m-quick" style="grid-column: span 2;">
               <span class="method-title">⭐ 常用餐點庫</span>
               <span class="method-sub">一鍵帶入固定組合</span>
             </button>
@@ -1871,7 +1939,10 @@
           ${day.foods.length > 0 ? `<button type="button" class="btn btn-secondary btn-block" id="btn-back-list">← 返回今日已吃清單 (${day.foods.length} 筆)</button>` : ''}
         `);
 
-        document.getElementById('btn-close-m').onclick = closeModal;
+        document.getElementById('btn-close-m').onclick = () => {
+          if (day.foods.length > 0) openFoodHubModal(false);
+          else closeModal();
+        };
         if (document.getElementById('btn-back-list')) {
           document.getElementById('btn-back-list').onclick = () => openFoodHubModal(false);
         }
@@ -1884,6 +1955,7 @@
           }
           document.getElementById('input-photo').click();
         };
+        document.getElementById('m-voice').onclick = openVoiceMealModal;
         document.getElementById('m-text').onclick = openTextMealModal;
         document.getElementById('m-manual').onclick = () => openManualMealModal();
         document.getElementById('m-quick').onclick = openQuickFoodsModal;
@@ -1964,11 +2036,149 @@
       }
     };
 
+    // Voice Recognition Meal Input (Web Speech API + Gemini AI)
+    function openVoiceMealModal() {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      openModal(`
+        <div class="modal-header">
+          <div class="modal-title">🎤 語音辨識記飲食</div>
+          <button type="button" class="close-btn" id="btn-close-m">✕</button>
+        </div>
+        <p style="font-size:0.78rem;color:var(--text-muted);">點擊下方麥克風按鈕開始說話（例如：「一碗牛肉麵加一顆滷蛋」），說完自動轉文字並交由 AI 計算熱量。</p>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0;">
+          <button type="button" id="btn-mic-toggle" style="width:74px;height:74px;border-radius:50%;border:2px solid var(--primary);background:rgba(52,211,153,0.15);color:var(--primary);font-size:2rem;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.2s;">
+            🎤
+          </button>
+          <div id="voice-status" style="font-size:0.8rem;font-weight:600;color:var(--primary);">點擊麥克風開始說話</div>
+        </div>
+        <div class="field">
+          <label>語音辨識結果（可微調）</label>
+          <textarea class="textarea" id="voice-meal-text" rows="2" placeholder="辨識到的語音內容會顯示在這裡..."></textarea>
+        </div>
+        <button type="button" class="btn btn-primary btn-block" id="btn-analyze-voice">✨ AI 計算熱量與營養</button>
+      `, true);
+
+      let recognition = null;
+      let isListening = false;
+
+      const stopRec = () => {
+        if (recognition && isListening) {
+          try { recognition.stop(); } catch (e) {}
+        }
+        isListening = false;
+      };
+
+      document.getElementById('btn-close-m').onclick = () => {
+        stopRec();
+        openFoodHubModal(true);
+      };
+
+      const micBtn = document.getElementById('btn-mic-toggle');
+      const statusEl = document.getElementById('voice-status');
+      const textEl = document.getElementById('voice-meal-text');
+
+      if (!SpeechRec) {
+        statusEl.style.color = 'var(--warning)';
+        statusEl.textContent = '⚠️ 此瀏覽器不支援直接語音辨識，請改用「⌨️ 文字敘述記」或鍵盤麥克風';
+        micBtn.disabled = true;
+        micBtn.style.opacity = '0.4';
+      } else {
+        recognition = new SpeechRec();
+        recognition.lang = 'zh-TW';
+        recognition.continuous = false;
+        recognition.interimResults = true;
+
+        recognition.onstart = () => {
+          isListening = true;
+          micBtn.style.background = 'rgba(248,113,113,0.22)';
+          micBtn.style.borderColor = 'var(--danger)';
+          micBtn.style.color = 'var(--danger)';
+          micBtn.textContent = '⏹️';
+          statusEl.style.color = 'var(--danger)';
+          statusEl.textContent = '正在聆聽中... 請說出餐點內容';
+        };
+
+        recognition.onresult = (event) => {
+          let transcript = '';
+          for (let i = 0; i < event.results.length; i++) {
+            transcript += event.results[i][0].transcript;
+          }
+          textEl.value = transcript;
+        };
+
+        recognition.onerror = (event) => {
+          isListening = false;
+          micBtn.style.background = 'rgba(52,211,153,0.15)';
+          micBtn.style.borderColor = 'var(--primary)';
+          micBtn.style.color = 'var(--primary)';
+          micBtn.textContent = '🎤';
+          statusEl.style.color = 'var(--warning)';
+          statusEl.textContent = event.error === 'not-allowed'
+            ? '⚠️ 請允許瀏覽器使用麥克風權限'
+            : '⚠️ 未偵測到語音，請再點擊麥克風重試';
+        };
+
+        recognition.onend = () => {
+          isListening = false;
+          micBtn.style.background = 'rgba(52,211,153,0.15)';
+          micBtn.style.borderColor = 'var(--primary)';
+          micBtn.style.color = 'var(--primary)';
+          micBtn.textContent = '🎤';
+          if (textEl.value.trim()) {
+            statusEl.style.color = 'var(--primary)';
+            statusEl.textContent = '✅ 辨識完成！可按下方按鈕分析，或再按麥克風重錄';
+          }
+        };
+
+        micBtn.onclick = () => {
+          if (isListening) {
+            stopRec();
+          } else {
+            textEl.value = '';
+            try { recognition.start(); } catch (e) {}
+          }
+        };
+
+        // Auto-start listening immediately when opening Voice modal for 1-tap convenience
+        setTimeout(() => {
+          try { recognition.start(); } catch (e) {}
+        }, 200);
+      }
+
+      document.getElementById('btn-analyze-voice').onclick = async () => {
+        stopRec();
+        const text = textEl.value.trim();
+        if (!text) {
+          showToast('請先說出餐點內容');
+          return;
+        }
+        showLoading('AI 正在估算語音餐點營養...');
+        try {
+          const prompt = `你是一位台灣營養師。請根據使用者語音辨識的飲食內容估算總熱量與三大營養素：「${text}」。
+請回傳純 JSON 物件：
+{
+  "name": "整理後的餐點名稱",
+  "kcal": 總熱量整數,
+  "p": 蛋白質整數,
+  "f": 脂肪整數,
+  "c": 碳水化合物整數,
+  "note": "簡短點評（20字內）"
+}`;
+          const result = await callGemini(prompt);
+          hideLoading();
+          openManualMealModal(result, null, result.note);
+        } catch (err) {
+          hideLoading();
+          if (err.message !== 'NO_API_KEY') showToast('分析失敗：' + err.message);
+        }
+      };
+    }
+
     // Text / Voice Natural Language Input
     function openTextMealModal() {
       openModal(`
         <div class="modal-header">
-          <div class="modal-title">🗣️ 語音 / 文字記飲食</div>
+          <div class="modal-title">⌨️ 文字敘述記飲食</div>
           <button type="button" class="close-btn" id="btn-close-m">✕</button>
         </div>
         <p style="font-size:12.5px;color:var(--text-muted);">可使用手機鍵盤麥克風語音輸入，直接描述你吃了什麼與份量。</p>
@@ -1978,7 +2188,7 @@
         <button type="button" class="btn btn-primary btn-block" id="btn-analyze-text">✨ AI 分析熱量與營養</button>
       `, true);
 
-      document.getElementById('btn-close-m').onclick = closeModal;
+      document.getElementById('btn-close-m').onclick = () => openFoodHubModal(true);
       document.getElementById('btn-analyze-text').onclick = async () => {
         const text = document.getElementById('ai-meal-text').value.trim();
         if (!text) return;
@@ -2041,7 +2251,7 @@
         <button type="button" class="btn btn-primary btn-block" id="btn-save-meal">儲存紀錄</button>
       `, true);
 
-      document.getElementById('btn-close-m').onclick = closeModal;
+      document.getElementById('btn-close-m').onclick = () => { if (editIdx !== null) openFoodHubModal(false); else openFoodHubModal(true); };
       document.getElementById('btn-save-meal').onclick = () => {
         const name = document.getElementById('f-name').value.trim() || '未命名餐點';
         const kcal = Math.max(0, Number(document.getElementById('f-kcal').value) || 0);
@@ -2089,7 +2299,7 @@
           ${list || '<p style="font-size:13px;color:var(--text-muted);">目前沒有常用餐點</p>'}
         </div>
       `);
-      document.getElementById('btn-close-m').onclick = closeModal;
+      document.getElementById('btn-close-m').onclick = () => openFoodHubModal(true);
       sheet.querySelectorAll('[data-pick-q]').forEach(btn => {
         btn.onclick = () => {
           const item = state.quickFoods[Number(btn.dataset.pickQ)];
@@ -2256,10 +2466,7 @@
           <div id="key-verify-status" style="font-size:12px;margin-top:2px;"></div>
         </div>
 
-        <div class="field">
-          <label>Google Drive Apps Script 同步網址</label>
-          <input type="url" class="input" id="set-gas" value="${p.gasWebAppUrl}" placeholder="https://script.google.com/macros/s/...">
-        </div>
+
 
         <button type="button" class="btn btn-primary btn-block" id="btn-save-settings">儲存設定</button>
 
@@ -2305,7 +2512,7 @@
         state.profile.fontScale = selectedFontScale;
         state.profile.weightRemindDays = Number(document.getElementById('set-remind').value) || 7;
         state.profile.geminiApiKey = document.getElementById('set-key').value.trim();
-        state.profile.gasWebAppUrl = document.getElementById('set-gas').value.trim();
+        state.profile.gasWebAppUrl = state.profile.gasWebAppUrl || DEFAULT_GAS_URL;
 
         saveState();
         closeModal();
@@ -2436,16 +2643,78 @@
         const ml = Number(btn.dataset.ml);
         getDayData(currentDate).waterHistory.push(ml);
         saveState();
-        showToast(`💧 +${ml} ml`);
+        showToast(`💧 +${ml} cc`);
       };
     });
+
+    // Draw Speedometer Tick Marks once
+    (function buildGaugeTicks() {
+      const g = document.getElementById('kcal-ticks');
+      if (!g) return;
+      const cx = 130, cy = 118, rOuter = 96;
+      for (let i = 0; i <= 12; i++) {
+        const angleDeg = 150 + (i * 20);
+        const rad = angleDeg * Math.PI / 180;
+        const isMajor = i % 3 === 0;
+        const rInner = isMajor ? 83 : 89;
+        const x1 = cx + rInner * Math.cos(rad);
+        const y1 = cy + rInner * Math.sin(rad);
+        const x2 = cx + rOuter * Math.cos(rad);
+        const y2 = cy + rOuter * Math.sin(rad);
+        const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        line.setAttribute('x1', x1.toFixed(1));
+        line.setAttribute('y1', y1.toFixed(1));
+        line.setAttribute('x2', x2.toFixed(1));
+        line.setAttribute('y2', y2.toFixed(1));
+        if (isMajor) line.setAttribute('stroke-width', '2.2');
+        g.appendChild(line);
+      }
+    })();
+
+    document.getElementById('btn-water-custom').onclick = () => {
+      openModal(`
+        <div class="modal-header">
+          <div class="modal-title">💧 輸入喝水量 (cc)</div>
+          <button type="button" class="close-btn" id="btn-close-m">✕</button>
+        </div>
+        <div class="chip-group">
+          <button type="button" class="choice-chip" data-cc="150">+150 cc</button>
+          <button type="button" class="choice-chip" data-cc="300">+300 cc</button>
+          <button type="button" class="choice-chip" data-cc="600">+600 cc (寶特瓶)</button>
+          <button type="button" class="choice-chip" data-cc="750">+750 cc (運動水壺)</button>
+        </div>
+        <div class="field">
+          <label>自訂喝水量 (cc / ml)</label>
+          <input type="number" class="input" id="input-custom-cc" placeholder="例如：350" min="1" step="10">
+        </div>
+        <button type="button" class="btn btn-primary btn-block" id="btn-save-custom-cc">加入喝水紀錄</button>
+      `, true);
+
+      document.getElementById('btn-close-m').onclick = closeModal;
+      sheet.querySelectorAll('[data-cc]').forEach(c => {
+        c.onclick = () => {
+          document.getElementById('input-custom-cc').value = c.dataset.cc;
+        };
+      });
+      document.getElementById('btn-save-custom-cc').onclick = () => {
+        const ml = Math.max(1, Math.round(Number(document.getElementById('input-custom-cc').value) || 0));
+        if (!ml) {
+          showToast('請輸入有效的 cc 數');
+          return;
+        }
+        getDayData(currentDate).waterHistory.push(ml);
+        saveState();
+        closeModal();
+        showToast(`💧 +${ml} cc`);
+      };
+    };
 
     document.getElementById('btn-water-undo').onclick = () => {
       const hist = getDayData(currentDate).waterHistory;
       if (hist.length > 0) {
         const removed = hist.pop();
         saveState();
-        showToast(`已復原 ${removed} ml`);
+        showToast(`已復原 ${removed} cc`);
       }
     };
 

@@ -1927,11 +1927,18 @@
       `, true);
 
       document.getElementById('btn-close-m').onclick = closeModal;
-      sheet.querySelectorAll('.choice-chip').forEach(c => {
+      const defInput = document.getElementById('input-custom-deficit');
+      const chips = sheet.querySelectorAll('.choice-chip');
+      const syncChips = () => {
+        chips.forEach(x => x.classList.toggle('active', x.dataset.d === String(Number(defInput.value))));
+      };
+      chips.forEach(c => {
         c.onclick = () => {
-          document.getElementById('input-custom-deficit').value = c.dataset.d;
+          defInput.value = c.dataset.d;
+          syncChips();
         };
       });
+      defInput.oninput = syncChips;
       document.getElementById('btn-save-deficit').onclick = () => {
         state.profile.deficit = Math.max(0, Number(document.getElementById('input-custom-deficit').value) || 0);
         saveState();

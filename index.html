@@ -1001,7 +1001,27 @@
       }
     }
 
+    // 記錄每天內容的快照；內容有變動的那天，更新 updatedAt（供雲端合併時判斷誰較新）
+    const daySnap = {};
+    const daySig = d => JSON.stringify([d.foods || [], d.workouts || [], d.waterHistory || []]);
+    const dayIsEmpty = d => !(d.foods || []).length && !(d.workouts || []).length && !(d.waterHistory || []).length;
+    function resetDaySnap() {
+      for (const k of Object.keys(daySnap)) delete daySnap[k];
+      for (const [k, d] of Object.entries(state.days || {})) daySnap[k] = daySig(d);
+    }
+    function stampChangedDays() {
+      const now = new Date().toISOString();
+      for (const [k, d] of Object.entries(state.days || {})) {
+        const sig = daySig(d);
+        const changed = (k in daySnap) ? daySnap[k] !== sig : !dayIsEmpty(d);
+        if (changed) d.updatedAt = now;
+        daySnap[k] = sig;
+      }
+    }
+    resetDaySnap();
+
     function saveState(syncCloud = true) {
+      stampChangedDays();
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       renderAll();
       if (syncCloud && state.profile.gasWebAppUrl && state.profile.name) {
@@ -1113,6 +1133,17 @@
           continue;
         }
         const targetDay = mergedDays[dateKey];
+        // 兩邊都有這天：依「最後修改時間」讓較新的整天取代較舊的（刪除、編輯、喝水復原都會正確）
+        const localTs = localDay.updatedAt || '';
+        const cloudTs = targetDay.updatedAt || '';
+        if (localTs > cloudTs) {
+          mergedDays[dateKey] = structuredClone(localDay);
+          continue;
+        }
+        if (cloudTs > localTs) {
+          continue;
+        }
+        // 時間相同或都沒有（舊資料）：沿用舊的聯集合併
         // Merge foods (deduplicate by name + kcal + time)
         const existingFoods = new Set((targetDay.foods || []).map(f => `${f.name}|${f.kcal}|${f.time || ''}`));
         for (const f of (localDay.foods || [])) {
@@ -1289,6 +1320,7 @@
         if (data && data.status === 'ok' && data.backup) {
           if (mode === 'merge') {
             state = mergeBackupState(data.backup, url);
+            resetDaySnap();
             saveState(true); // Push merged result back to cloud
             showToast(`已載入並合併「${name}」的雲端歷史紀錄！`);
           } else {
@@ -1298,6 +1330,7 @@
               onboarded: true,
               profile: { ...defaultState.profile, ...data.backup.profile, geminiApiKey: state.profile.geminiApiKey || '', gasWebAppUrl: url }
             };
+            resetDaySnap();
             saveState(false);
             showToast(`已完整還原「${name}」的雲端紀錄！`);
           }
@@ -2942,6 +2975,7 @@ ${scaleInst}【重要辨識規則】：
             onboarded: true,
             profile: { ...defaultState.profile, ...(imported.profile || {}) }
           };
+          resetDaySnap();
           saveState();
           closeModal();
           showToast('JSON 備份還原成功！');
@@ -3145,6 +3179,7 @@ ${scaleInst}【重要辨識規則】：
           if (localKey && !state.profile.geminiApiKey) {
             state.profile.geminiApiKey = localKey;
           }
+          resetDaySnap();
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
           renderAll();
           if (dot) dot.className = 'sync-dot ok';
@@ -3159,7 +3194,7 @@ ${scaleInst}【重要辨識規則】：
     // ==========================================
     // 8. Auto-update check (改完檔案後，記得把 APP_VERSION 改成新的值)
     // ==========================================
-    const APP_VERSION = '2026-12-07.3';
+    const APP_VERSION = '2026-12-07.4';
 
     async function checkForAppUpdate() {
       try {

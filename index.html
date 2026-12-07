@@ -1647,6 +1647,30 @@
       document.getElementById('loading-mask').classList.add('hidden');
     }
 
+    // 刪除前的二次確認（疊在目前視窗上，不會關掉原本的視窗）
+    function confirmDialog(message, okText = '確認刪除') {
+      return new Promise(resolve => {
+        const ov = document.createElement('div');
+        ov.className = 'modal-backdrop center';
+        ov.style.zIndex = '150';
+        ov.innerHTML = `
+          <div class="modal-sheet" style="max-width:340px;gap:12px;">
+            <div class="modal-title">⚠️ 請確認</div>
+            <p style="font-size:0.875rem;color:var(--text-muted);white-space:pre-line;"></p>
+            <div class="row-2">
+              <button type="button" class="btn btn-secondary" data-r="0">取消</button>
+              <button type="button" class="btn btn-danger" data-r="1"></button>
+            </div>
+          </div>`;
+        ov.querySelector('p').textContent = message;
+        ov.querySelector('[data-r="1"]').textContent = okText;
+        const done = v => { ov.remove(); resolve(v); };
+        ov.querySelector('[data-r="0"]').onclick = () => done(false);
+        ov.querySelector('[data-r="1"]').onclick = () => done(true);
+        document.body.appendChild(ov);
+      });
+    }
+
     let toastTimer = null;
     function showToast(msg) {
       const t = document.getElementById('toast');
@@ -2077,7 +2101,9 @@
       syncModeUI(true);
 
       sheet.querySelectorAll('[data-del-w]').forEach(btn => {
-        btn.onclick = () => {
+        btn.onclick = async () => {
+          const target = day.workouts[Number(btn.dataset.delW)];
+          if (!(await confirmDialog(`確定要刪除運動「${target.name}」(${target.kcal} kcal) 嗎？\n刪除後無法復原。`))) return;
           day.workouts.splice(Number(btn.dataset.delW), 1);
           saveState();
           openWorkoutModal();
@@ -2086,7 +2112,8 @@
 
       const restBtn = document.getElementById('btn-rest-day');
       if (restBtn) {
-        restBtn.onclick = () => {
+        restBtn.onclick = async () => {
+          if (!(await confirmDialog(`切回休息日會清除今日全部 ${day.workouts.length} 筆運動紀錄。\n刪除後無法復原。`, '確認清除'))) return;
           day.workouts = [];
           saveState();
           closeModal();
@@ -2236,7 +2263,9 @@
       document.getElementById('btn-go-deduct-meal').onclick = () => openFoodHubModal(true, 'deduct');
 
       sheet.querySelectorAll('[data-del-f]').forEach(btn => {
-        btn.onclick = () => {
+        btn.onclick = async () => {
+          const target = day.foods[Number(btn.dataset.delF)];
+          if (!(await confirmDialog(`確定要刪除「${target.name}」(${target.kcal} kcal) 嗎？\n刪除後無法復原。`))) return;
           day.foods.splice(Number(btn.dataset.delF), 1);
           saveState();
           openFoodHubModal(false);
@@ -2893,7 +2922,8 @@ ${scaleInst}【重要辨識規則】：
         showToast('已下載 JSON 備份檔');
       };
 
-      document.getElementById('btn-import-json').onclick = () => {
+      document.getElementById('btn-import-json').onclick = async () => {
+        if (!(await confirmDialog('匯入 JSON 會以檔案內容完整取代目前這台裝置上的所有資料。\n建議先匯出目前的備份。', '繼續匯入'))) return;
         document.getElementById('input-json').click();
       };
     }
@@ -3129,7 +3159,7 @@ ${scaleInst}【重要辨識規則】：
     // ==========================================
     // 8. Auto-update check (改完檔案後，記得把 APP_VERSION 改成新的值)
     // ==========================================
-    const APP_VERSION = '2026-12-07.2';
+    const APP_VERSION = '2026-12-07.3';
 
     async function checkForAppUpdate() {
       try {

@@ -755,7 +755,7 @@
         </div>
         <div class="hero-badges" style="flex-direction:column;align-items:flex-end;gap:5px;flex:1;min-width:0;">
           <button type="button" class="pill-btn" id="btn-day-mode">
-            🌿 休息日
+            🏃 運動消耗 +0 kcal ✎
           </button>
           <button type="button" class="pill-btn deficit" id="btn-deficit-pill">
             🎯 期望赤字 -300 ✎
@@ -1389,14 +1389,14 @@
         if (circ) circ.setAttribute('stroke', nColor);
       }
 
-      // Day Mode Pill
+      // Workout Calorie Pill
       const modeBtn = document.getElementById('btn-day-mode');
       if (sum.isWorkoutDay) {
         modeBtn.className = 'pill-btn active-workout';
-        modeBtn.textContent = `🔥 運動日 (消耗 ${sum.workoutKcal} kcal) ✎`;
+        modeBtn.textContent = `🔥 運動消耗 +${sum.workoutKcal} kcal ✎`;
       } else {
         modeBtn.className = 'pill-btn';
-        modeBtn.textContent = `🌿 休息日`;
+        modeBtn.textContent = `🏃 新增運動消耗 ✎`;
       }
 
       // Deficit Pill
@@ -1929,7 +1929,7 @@
     }
 
     // --- E. Food Entry Hub (List First if exists -> Add / Deduct Methods) ---
-    let currentEntryMode = 'add'; // 'add' (+CAL) or 'deduct' (-CAL)
+    let currentEntryMode = 'add'; // 'add' (+KCAL) or 'deduct' (-KCAL)
 
     function openFoodHubModal(forceMenu = false, mode = 'add') {
       const day = getDayData(currentDate);
@@ -1939,8 +1939,8 @@
       if (day.foods.length === 0 || forceMenu) {
         const isDeduct = mode === 'deduct';
         const titleHtml = isDeduct
-          ? '<span style="color:var(--warning);">➖ 扣除剩餘食物 (-CAL)</span>'
-          : '➕ 新增飲食紀錄 (+CAL)';
+          ? '<span style="color:var(--warning);">➖ 扣除剩餘食物 (-KCAL)</span>'
+          : '➕ 新增飲食紀錄 (+KCAL)';
         const photoSub = isDeduct ? '拍下沒吃完的剩菜自動扣熱量' : '餐點或營養成分表皆可';
         const voiceSub = isDeduct ? '說出剩多少（如：剩半碗飯）' : '直接開口說出吃了什麼';
         const textSub = isDeduct ? '輸入沒吃完的品項由 AI 扣除' : '打字描述由 AI 算熱量';
@@ -2003,7 +2003,7 @@
         return;
       }
 
-      // Otherwise show today's food list first, with Dual Buttons (+CAL / -CAL) at bottom
+      // Otherwise show today's food list first, with Dual Buttons (+KCAL / -KCAL) at bottom
       const listHtml = day.foods.map((f, idx) => {
         const isNeg = Number(f.kcal) < 0;
         const kcalColor = isNeg ? 'var(--warning)' : 'var(--text)';
@@ -2031,8 +2031,8 @@
           ${listHtml}
         </div>
         <div class="row-2" style="gap:8px;">
-          <button type="button" class="btn btn-primary" id="btn-go-add-meal" style="padding:12px 8px;">＋ 增加食物 (+CAL)</button>
-          <button type="button" class="btn" id="btn-go-deduct-meal" style="padding:12px 8px;background:rgba(245,158,11,0.18);border:1px solid rgba(245,158,11,0.5);color:#FCD34D;">－ 剩餘食物 (-CAL)</button>
+          <button type="button" class="btn btn-primary" id="btn-go-add-meal" style="padding:12px 8px;">＋ 增加食物 (+KCAL)</button>
+          <button type="button" class="btn" id="btn-go-deduct-meal" style="padding:12px 8px;background:rgba(245,158,11,0.18);border:1px solid rgba(245,158,11,0.5);color:#FCD34D;">－ 剩餘食物 (-KCAL)</button>
         </div>
       `);
 
@@ -2106,7 +2106,7 @@
       const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
       openModal(`
         <div class="modal-header">
-          <div class="modal-title">${isDeduct ? "🎤 語音扣除剩餘食物 (-CAL)" : "🎤 語音辨識記飲食 (+CAL)"}</div>
+          <div class="modal-title">${isDeduct ? "🎤 語音扣除剩餘食物 (-KCAL)" : "🎤 語音辨識記飲食 (+KCAL)"}</div>
           <button type="button" class="close-btn" id="btn-close-m">✕</button>
         </div>
         <p style="font-size:0.78rem;color:var(--text-muted);">點擊下方麥克風按鈕開始說話（例如：「一碗牛肉麵加一顆滷蛋」），說完自動轉文字並交由 AI 計算熱量。</p>
@@ -2244,7 +2244,7 @@
       const isDeduct = mode === 'deduct';
       openModal(`
         <div class="modal-header">
-          <div class="modal-title">${isDeduct ? "⌨️ 文字扣除剩餘食物 (-CAL)" : "⌨️ 文字敘述記飲食 (+CAL)"}</div>
+          <div class="modal-title">${isDeduct ? "⌨️ 文字扣除剩餘食物 (-KCAL)" : "⌨️ 文字敘述記飲食 (+KCAL)"}</div>
           <button type="button" class="close-btn" id="btn-close-m">✕</button>
         </div>
         <p style="font-size:12.5px;color:var(--text-muted);">可使用手機鍵盤麥克風語音輸入，直接描述你吃了什麼與份量。</p>
@@ -2280,7 +2280,7 @@
       };
     }
 
-    // Manual / Confirm / Edit Meal Modal (supports 'add' +CAL and 'deduct' -CAL)
+    // Manual / Confirm / Edit Meal Modal (supports 'add' +KCAL and 'deduct' -KCAL)
     function openManualMealModal(prefill = null, editIdx = null, aiNote = '', mode = 'add') {
       const isDeduct = mode === 'deduct';
       const rawItem = prefill || { name: '', kcal: '', p: 0, f: 0, c: 0 };
@@ -2306,7 +2306,7 @@
 
       openModal(`
         <div class="modal-header">
-          <div class="modal-title">${editIdx !== null ? '✏️ 編輯飲食項目' : (isDeduct ? '➖ 確認扣除剩餘食物 (-CAL)' : '✅ 確認飲食內容 (+CAL)')}</div>
+          <div class="modal-title">${editIdx !== null ? '✏️ 編輯飲食項目' : (isDeduct ? '➖ 確認扣除剩餘食物 (-KCAL)' : '✅ 確認飲食內容 (+KCAL)')}</div>
           <button type="button" class="close-btn" id="btn-close-m">✕</button>
         </div>
         ${aiNote ? `<div style="background:rgba(52,211,153,0.12);border:1px solid rgba(52,211,153,0.3);padding:8px 10px;border-radius:10px;font-size:12px;color:var(--primary);">💡 AI 提醒：${aiNote}</div>` : ''}

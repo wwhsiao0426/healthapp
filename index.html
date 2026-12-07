@@ -1311,7 +1311,7 @@
     }
 
     // ==========================================
-    // 4. Gemini API Integration
+    // 4. Gemini API Integration (with Auto-Fallback on 503/429)
     // ==========================================
     async function callGemini(promptText, base64Image = null, mimeType = 'image/jpeg') {
       const apiKey = state.profile.geminiApiKey.trim();
@@ -1332,39 +1332,74 @@
       }
 
       const retiredModels = ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-4-argon'];
-      let rawModel = (state.profile.geminiModel || 'gemini-4-hydrogen').trim();
-      if (retiredModels.includes(rawModel)) {
-        rawModel = 'gemini-4-hydrogen';
+      let primaryModel = (state.profile.geminiModel || 'gemini-4-hydrogen').trim();
+      if (retiredModels.includes(primaryModel)) {
+        primaryModel = 'gemini-4-hydrogen';
         state.profile.geminiModel = 'gemini-4-hydrogen';
       }
-      const modelName = rawModel;
+
+      // Build ordered candidate list: user's primary choice first, then healthy active fallbacks
+      const fallbackPool = ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-4-neon', 'gemini-4-carbon'];
+      const candidateModels = [primaryModel, ...fallbackPool.filter(m => m !== primaryModel)];
+
       const isAuthKey = apiKey.startsWith('AQ.');
-      const endpoint = isAuthKey
-        ? `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent`
-        : `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
       const headers = { 'Content-Type': 'application/json' };
       if (isAuthKey) headers['x-goog-api-key'] = apiKey;
 
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          contents: [{ parts }],
-          generationConfig: {
-            responseMimeType: 'application/json',
-            temperature: 0.2
+      let lastError = null;
+      for (let i = 0; i < candidateModels.length; i++) {
+        const modelName = candidateModels[i];
+        const endpoint = isAuthKey
+          ? `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent`
+          : `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+        if (i > 0) {
+          const loadingEl = document.getElementById('loading-msg');
+          if (loadingEl) loadingEl.textContent = `主模型滿載，自動切換 ${modelName} 重試中...`;
+        }
+
+        try {
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+              contents: [{ parts }],
+              generationConfig: {
+                responseMimeType: 'application/json',
+                temperature: 0.2
+              }
+            })
+          });
+
+          if (res.ok) {
+            const json = await res.json();
+            const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+            if (i > 0) {
+              showToast(`主模型尖峰滿載，已自動改用 ${modelName} 完成`);
+            }
+            return JSON.parse(rawText);
           }
-        })
-      });
 
-      if (!res.ok) {
-        const errText = await res.text();
-        throw new Error(`API 錯誤 (${res.status}): ${errText}`);
+          const errText = await res.text();
+          // Retry next fallback model on 503 (high demand), 429 (rate limit), or 500/502/504 transient errors
+          if ([429, 500, 502, 503, 504].includes(res.status) && i < candidateModels.length - 1) {
+            lastError = new Error(`API 錯誤 (${res.status}): ${errText}`);
+            await new Promise(r => setTimeout(r, 350));
+            continue;
+          }
+          throw new Error(`API 錯誤 (${res.status}): ${errText}`);
+        } catch (err) {
+          lastError = err;
+          // If it's a non-retryable auth/client error (e.g. 400/403), stop immediately
+          if (err.message && /API 錯誤 \((400|401|403)\)/.test(err.message)) {
+            throw err;
+          }
+          if (i === candidateModels.length - 1) {
+            throw lastError;
+          }
+        }
       }
-
-      const json = await res.json();
-      const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-      return JSON.parse(rawText);
+      throw lastError || new Error('AI 服務暫時無法回應');
     }
 
     function compressImage(file) {

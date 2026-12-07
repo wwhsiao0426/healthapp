@@ -3126,6 +3126,32 @@ ${scaleInst}【重要辨識規則】：
       }
     }
 
+    // ==========================================
+    // 8. Auto-update check (改完檔案後，記得把 APP_VERSION 改成新的值)
+    // ==========================================
+    const APP_VERSION = '2026-12-07.2';
+
+    async function checkForAppUpdate() {
+      try {
+        const url = location.href.split('#')[0].split('?')[0] + '?_v=' + Date.now();
+        const res = await fetch(url, { cache: 'no-store' });
+        if (!res.ok) return;
+        const m = (await res.text()).match(/const APP_VERSION = '([^']+)'/);
+        if (!m || m[1] === APP_VERSION) return;
+        // 每個遠端版本只自動重載一次，避免快取未更新時無限重載
+        if (sessionStorage.getItem('vita_reloaded_for') === m[1]) return;
+        // 正在操作視窗或載入中時不打斷，待下次回到前景再檢查
+        if (!backdrop.classList.contains('hidden') ||
+            !document.getElementById('loading-mask').classList.contains('hidden')) return;
+        sessionStorage.setItem('vita_reloaded_for', m[1]);
+        location.replace(location.href.split('#')[0].split('?')[0] + '?_v=' + m[1]);
+      } catch (e) { /* 離線或本機檔案：略過 */ }
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') checkForAppUpdate();
+    });
+    checkForAppUpdate();
+
     // Boot
     renderAll();
     if (!state.onboarded || !state.profile.name) {

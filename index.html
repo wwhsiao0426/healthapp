@@ -1169,6 +1169,7 @@
           ...defaultState.profile,
           ...(cloudBackup.profile || {}),
           weightHistory: mergedWeightHist,
+          geminiApiKey: state.profile.geminiApiKey || '',
           gasWebAppUrl: gasUrl
         },
         days: mergedDays,
@@ -1247,7 +1248,7 @@
             userKey: getUserUniqueKey(),
             userName: state.profile.name || '未命名使用者',
             updatedAt: new Date().toISOString(),
-            profile: state.profile,
+            profile: { ...state.profile, geminiApiKey: '' }, // 不上傳 API Key
             days: state.days,
             quickFoods: state.quickFoods
           };
@@ -1295,7 +1296,7 @@
               ...structuredClone(defaultState),
               ...data.backup,
               onboarded: true,
-              profile: { ...defaultState.profile, ...data.backup.profile, gasWebAppUrl: url }
+              profile: { ...defaultState.profile, ...data.backup.profile, geminiApiKey: state.profile.geminiApiKey || '', gasWebAppUrl: url }
             };
             saveState(false);
             showToast(`已完整還原「${name}」的雲端紀錄！`);
@@ -2620,7 +2621,7 @@ ${scaleInst}【重要辨識規則】：
           ${list || '<p style="font-size:13px;color:var(--text-muted);">目前沒有常用餐點</p>'}
         </div>
       `);
-      document.getElementById('btn-close-m').onclick = () => openFoodHubModal(true, mode);
+      document.getElementById('btn-close-m').onclick = () => openFoodHubModal(true, currentEntryMode);
       sheet.querySelectorAll('[data-pick-q]').forEach(btn => {
         btn.onclick = () => {
           const item = state.quickFoods[Number(btn.dataset.pickQ)];

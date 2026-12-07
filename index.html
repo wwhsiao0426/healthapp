@@ -748,9 +748,12 @@
 
     <!-- 2. Core Hero Card: Automotive Speedometer Gauge -->
     <section class="hero-card" id="hero-card" role="button" tabindex="0" aria-label="今日熱量與營養總覽，點擊查看計算明細">
-      <div class="hero-top" style="align-items:center;gap:6px;">
-        <div style="font-size:0.72rem;color:var(--text-muted);font-weight:700;letter-spacing:0.3px;white-space:nowrap;flex-shrink:0;">⚡ METABOLIC GAUGE</div>
-        <div class="hero-badges" style="flex-direction:row;flex-wrap:wrap;justify-content:flex-end;flex:1;min-width:0;">
+      <div class="hero-top" style="align-items:flex-start;gap:6px;">
+        <div id="hero-bmr-tdee" style="display:flex;flex-direction:column;gap:2px;font-size:0.74rem;font-weight:700;line-height:1.3;white-space:nowrap;flex-shrink:0;">
+          <span style="color:var(--text-muted);">BMR <strong id="disp-bmr" style="color:var(--text);">1754</strong> kcal</span>
+          <span style="color:var(--primary);">TDEE <strong id="disp-tdee">2105</strong> kcal</span>
+        </div>
+        <div class="hero-badges" style="flex-direction:column;align-items:flex-end;gap:5px;flex:1;min-width:0;">
           <button type="button" class="pill-btn" id="btn-day-mode">
             🌿 休息日
           </button>
@@ -1017,9 +1020,11 @@
       const p = state.profile;
       const day = getDayData(dateStr);
       const bmr = calculateBMR(p, dateStr);
+      const neatKcal = Math.round(bmr * 0.2); // 日常基礎活動消耗 (久坐/通勤係數 1.2)
       const workoutKcal = day.workouts.reduce((sum, w) => sum + (Number(w.kcal) || 0), 0);
+      const tdee = bmr + neatKcal + workoutKcal;
       const deficit = Number(p.deficit) || 0;
-      const targetKcal = Math.max(800, bmr + workoutKcal - deficit);
+      const targetKcal = Math.max(800, tdee - deficit);
 
       const consumed = day.foods.reduce((acc, f) => {
         acc.kcal += Number(f.kcal) || 0;
@@ -1043,6 +1048,8 @@
       return {
         age: calculateAge(p.birthday, dateStr),
         bmr,
+        neatKcal,
+        tdee,
         workoutKcal,
         deficit,
         targetKcal,
@@ -1346,6 +1353,12 @@
       } else {
         banner.classList.add('hidden');
       }
+
+      // Update BMR & TDEE readout
+      const bmrEl = document.getElementById('disp-bmr');
+      const tdeeEl = document.getElementById('disp-tdee');
+      if (bmrEl) bmrEl.textContent = sum.bmr;
+      if (tdeeEl) tdeeEl.textContent = sum.tdee;
 
       // Hero Speedometer Gauge (Budget = 80% of dial; 80%~100% is redline zone)
       const remEl = document.getElementById('hero-remaining');
@@ -1685,10 +1698,12 @@
 
         <div class="formula-box">
           <div class="formula-line"><span>基礎代謝 BMR (${sum.age}歲 / ${state.profile.weight}kg)</span><span>${sum.bmr} kcal</span></div>
+          <div class="formula-line"><span>日常活動消耗 (NEAT, BMR × 20%)</span><span>+${sum.neatKcal} kcal</span></div>
           ${workoutRows}
-          <div class="formula-line"><span>目標減脂赤字</span><span style="color:var(--warning)">-${sum.deficit} kcal</span></div>
+          <div class="formula-line" style="font-weight:700;color:var(--primary);"><span>今日總消耗 TDEE</span><span>${sum.tdee} kcal</span></div>
+          <div class="formula-line"><span>期望減脂赤字</span><span style="color:var(--warning)">-${sum.deficit} kcal</span></div>
           <hr style="border:none;border-top:1px solid var(--border);margin:4px 0;">
-          <div class="formula-line" style="font-weight:700;"><span>今日總攝取預算</span><span>${sum.targetKcal} kcal</span></div>
+          <div class="formula-line" style="font-weight:700;"><span>今日總攝取預算 (TDEE - 赤字)</span><span>${sum.targetKcal} kcal</span></div>
           <div class="formula-line"><span>已攝取食物總計</span><span>-${Math.round(sum.consumed.kcal)} kcal</span></div>
           <div class="formula-line" style="font-weight:800;font-size:14px;color:var(--primary);"><span>今日剩餘預算</span><span>${Math.round(sum.remaining)} kcal</span></div>
         </div>
@@ -1913,40 +1928,54 @@
       };
     }
 
-    // --- E. Food Entry Hub (List First if exists -> Add Methods) ---
-    function openFoodHubModal(forceAddMenu = false) {
-      const day = getDayData(currentDate);
+    // --- E. Food Entry Hub (List First if exists -> Add / Deduct Methods) ---
+    let currentEntryMode = 'add'; // 'add' (+CAL) or 'deduct' (-CAL)
 
-      // If 0 records or user clicked "+ Add", show the 4 recording methods directly
-      if (day.foods.length === 0 || forceAddMenu) {
+    function openFoodHubModal(forceMenu = false, mode = 'add') {
+      const day = getDayData(currentDate);
+      currentEntryMode = mode;
+
+      // If 0 records or user clicked "+ Add" or "- Deduct", show the recording methods
+      if (day.foods.length === 0 || forceMenu) {
+        const isDeduct = mode === 'deduct';
+        const titleHtml = isDeduct
+          ? '<span style="color:var(--warning);">➖ 扣除剩餘食物 (-CAL)</span>'
+          : '➕ 新增飲食紀錄 (+CAL)';
+        const photoSub = isDeduct ? '拍下沒吃完的剩菜自動扣熱量' : '餐點或營養成分表皆可';
+        const voiceSub = isDeduct ? '說出剩多少（如：剩半碗飯）' : '直接開口說出吃了什麼';
+        const textSub = isDeduct ? '輸入沒吃完的品項由 AI 扣除' : '打字描述由 AI 算熱量';
+        const manualSub = isDeduct ? '直接輸入要扣除的熱量與營養' : '直接填寫熱量與營養';
+
         openModal(`
           <div class="modal-header">
-            <div class="modal-title">➕ 新增飲食紀錄</div>
+            <div class="modal-title">${titleHtml}</div>
             <button type="button" class="close-btn" id="btn-close-m">✕</button>
           </div>
+          ${isDeduct ? `<div style="background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.35);padding:8px 10px;border-radius:10px;font-size:12px;color:#FCD34D;">🍱 剩餘食物扣除模式：分析後的熱量與營養素將自動以<strong>負值 (-kcal)</strong> 從今日攝取中扣回。</div>` : ''}
           <div class="method-grid">
             <button type="button" class="method-card" id="m-photo">
               <span class="method-title">📸 AI 拍照辨識</span>
-              <span class="method-sub">餐點或營養成分表皆可</span>
+              <span class="method-sub">${photoSub}</span>
             </button>
             <button type="button" class="method-card" id="m-voice">
               <span class="method-title">🎤 語音辨識記</span>
-              <span class="method-sub">直接開口說出吃了什麼</span>
+              <span class="method-sub">${voiceSub}</span>
             </button>
             <button type="button" class="method-card" id="m-text">
               <span class="method-title">⌨️ 文字敘述記</span>
-              <span class="method-sub">打字描述由 AI 算熱量</span>
+              <span class="method-sub">${textSub}</span>
             </button>
             <button type="button" class="method-card" id="m-manual">
               <span class="method-title">✏️ 手動輸入</span>
-              <span class="method-sub">直接填寫熱量與營養</span>
+              <span class="method-sub">${manualSub}</span>
             </button>
+            ${!isDeduct ? `
             <button type="button" class="method-card" id="m-quick" style="grid-column: span 2;">
               <span class="method-title">⭐ 常用餐點庫</span>
               <span class="method-sub">一鍵帶入固定組合</span>
-            </button>
+            </button>` : ''}
           </div>
-          ${day.foods.length > 0 ? `<button type="button" class="btn btn-secondary btn-block" id="btn-back-list">← 返回今日已吃清單 (${day.foods.length} 筆)</button>` : ''}
+          ${day.foods.length > 0 ? `<button type="button" class="btn btn-secondary btn-block" id="btn-back-list">← 返回今日飲食清單 (${day.foods.length} 筆)</button>` : ''}
         `);
 
         document.getElementById('btn-close-m').onclick = () => {
@@ -1965,26 +1994,33 @@
           }
           document.getElementById('input-photo').click();
         };
-        document.getElementById('m-voice').onclick = openVoiceMealModal;
-        document.getElementById('m-text').onclick = openTextMealModal;
-        document.getElementById('m-manual').onclick = () => openManualMealModal();
-        document.getElementById('m-quick').onclick = openQuickFoodsModal;
+        document.getElementById('m-voice').onclick = () => openVoiceMealModal(mode);
+        document.getElementById('m-text').onclick = () => openTextMealModal(mode);
+        document.getElementById('m-manual').onclick = () => openManualMealModal(null, null, '', mode);
+        if (document.getElementById('m-quick')) {
+          document.getElementById('m-quick').onclick = openQuickFoodsModal;
+        }
         return;
       }
 
-      // Otherwise show today's food list first, with "+ Add Next Meal" at bottom
-      const listHtml = day.foods.map((f, idx) => `
-        <div class="food-item">
+      // Otherwise show today's food list first, with Dual Buttons (+CAL / -CAL) at bottom
+      const listHtml = day.foods.map((f, idx) => {
+        const isNeg = Number(f.kcal) < 0;
+        const kcalColor = isNeg ? 'var(--warning)' : 'var(--text)';
+        const kcalPrefix = isNeg ? '' : '+';
+        return `
+        <div class="food-item" style="${isNeg ? 'border-color:rgba(245,158,11,0.35);background:rgba(245,158,11,0.06);' : ''}">
           <div style="flex:1;min-width:0;">
-            <div class="food-item-name">${f.name}</div>
-            <div class="food-item-meta">${f.kcal} kcal ・ 蛋 ${f.p}g / 脂 ${f.f}g / 碳 ${f.c}g</div>
+            <div class="food-item-name" style="color:${kcalColor};">${f.name}</div>
+            <div class="food-item-meta">${kcalPrefix}${f.kcal} kcal ・ 蛋 ${f.p}g / 脂 ${f.f}g / 碳 ${f.c}g</div>
           </div>
           <div style="display:flex;gap:5px;">
             <button type="button" class="btn btn-secondary btn-sm" data-edit-f="${idx}">編輯</button>
             <button type="button" class="btn btn-danger btn-sm" data-del-f="${idx}">刪</button>
           </div>
         </div>
-      `).join('');
+      `;
+      }).join('');
 
       openModal(`
         <div class="modal-header">
@@ -1994,40 +2030,58 @@
         <div style="display:flex;flex-direction:column;gap:8px;max-height:48dvh;overflow-y:auto;">
           ${listHtml}
         </div>
-        <button type="button" class="btn btn-primary btn-block" id="btn-go-add-meal">＋ 繼續記錄下一餐</button>
+        <div class="row-2" style="gap:8px;">
+          <button type="button" class="btn btn-primary" id="btn-go-add-meal" style="padding:12px 8px;">＋ 增加食物 (+CAL)</button>
+          <button type="button" class="btn" id="btn-go-deduct-meal" style="padding:12px 8px;background:rgba(245,158,11,0.18);border:1px solid rgba(245,158,11,0.5);color:#FCD34D;">－ 剩餘食物 (-CAL)</button>
+        </div>
       `);
 
       document.getElementById('btn-close-m').onclick = closeModal;
-      document.getElementById('btn-go-add-meal').onclick = () => openFoodHubModal(true);
+      document.getElementById('btn-go-add-meal').onclick = () => openFoodHubModal(true, 'add');
+      document.getElementById('btn-go-deduct-meal').onclick = () => openFoodHubModal(true, 'deduct');
 
       sheet.querySelectorAll('[data-del-f]').forEach(btn => {
         btn.onclick = () => {
           day.foods.splice(Number(btn.dataset.delF), 1);
           saveState();
           openFoodHubModal(false);
-          showToast('已刪除該筆飲食');
+          showToast('已刪除該筆紀錄');
         };
       });
 
       sheet.querySelectorAll('[data-edit-f]').forEach(btn => {
         btn.onclick = () => {
           const idx = Number(btn.dataset.editF);
-          openManualMealModal(day.foods[idx], idx);
+          const item = day.foods[idx];
+          openManualMealModal(item, idx, '', Number(item.kcal) < 0 ? 'deduct' : 'add');
         };
       });
     }
 
-    // Photo handler (Meal or Nutrition Label auto-detection)
+    // Photo handler (Meal, Nutrition Label, or Leftover Food auto-detection)
     document.getElementById('input-photo').onchange = async (e) => {
       const file = e.target.files[0];
       e.target.value = '';
       if (!file) return;
 
+      const mode = currentEntryMode;
+      const isDeduct = mode === 'deduct';
       closeModal();
-      showLoading('AI 正在辨識照片內容與營養成分...');
+      showLoading(isDeduct ? 'AI 正在估算剩餘未吃完食物的熱量...' : 'AI 正在辨識照片內容與營養成分...');
       try {
         const b64 = await compressImage(file);
-        const prompt = `你是一位專業台灣營養師。請分析這張照片（可能是餐點食物，也可能是包裝食品的營養成分表）。
+        const prompt = isDeduct
+          ? `你是一位專業台灣營養師。使用者拍下了「沒吃完的剩餘食物」，請估算照片中剩餘未吃掉的食物熱量與三大營養素（請回傳正整數，系統會自動轉為扣除負值）。
+請回傳純 JSON 物件，格式如下：
+{
+  "name": "剩餘食物名稱（繁體中文，例如：剩餘半碗白飯與青菜）",
+  "kcal": 剩餘熱量數字(正整數),
+  "p": 蛋白質公克數(正整數),
+  "f": 脂肪公克數(正整數),
+  "c": 碳水化合物公克數(正整數),
+  "note": "扣除說明（20字內）"
+}`
+          : `你是一位專業台灣營養師。請分析這張照片（可能是餐點食物，也可能是包裝食品的營養成分表）。
 請回傳純 JSON 物件，格式如下：
 {
   "name": "餐點或食品名稱（繁體中文，簡潔明確）",
@@ -2039,7 +2093,7 @@
 }`;
         const result = await callGemini(prompt, b64, 'image/jpeg');
         hideLoading();
-        openManualMealModal(result, null, result.note);
+        openManualMealModal(result, null, result.note, mode);
       } catch (err) {
         hideLoading();
         if (err.message !== 'NO_API_KEY') showToast('辨識失敗：' + err.message);
@@ -2047,11 +2101,12 @@
     };
 
     // Voice Recognition Meal Input (Web Speech API + Gemini AI)
-    function openVoiceMealModal() {
+    function openVoiceMealModal(mode = 'add') {
+      const isDeduct = mode === 'deduct';
       const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
       openModal(`
         <div class="modal-header">
-          <div class="modal-title">🎤 語音辨識記飲食</div>
+          <div class="modal-title">${isDeduct ? "🎤 語音扣除剩餘食物 (-CAL)" : "🎤 語音辨識記飲食 (+CAL)"}</div>
           <button type="button" class="close-btn" id="btn-close-m">✕</button>
         </div>
         <p style="font-size:0.78rem;color:var(--text-muted);">點擊下方麥克風按鈕開始說話（例如：「一碗牛肉麵加一顆滷蛋」），說完自動轉文字並交由 AI 計算熱量。</p>
@@ -2080,7 +2135,7 @@
 
       document.getElementById('btn-close-m').onclick = () => {
         stopRec();
-        openFoodHubModal(true);
+        openFoodHubModal(true, mode);
       };
 
       const micBtn = document.getElementById('btn-mic-toggle');
@@ -2176,7 +2231,7 @@
 }`;
           const result = await callGemini(prompt);
           hideLoading();
-          openManualMealModal(result, null, result.note);
+          openManualMealModal(result, null, result.note, mode);
         } catch (err) {
           hideLoading();
           if (err.message !== 'NO_API_KEY') showToast('分析失敗：' + err.message);
@@ -2185,10 +2240,11 @@
     }
 
     // Text / Voice Natural Language Input
-    function openTextMealModal() {
+    function openTextMealModal(mode = 'add') {
+      const isDeduct = mode === 'deduct';
       openModal(`
         <div class="modal-header">
-          <div class="modal-title">⌨️ 文字敘述記飲食</div>
+          <div class="modal-title">${isDeduct ? "⌨️ 文字扣除剩餘食物 (-CAL)" : "⌨️ 文字敘述記飲食 (+CAL)"}</div>
           <button type="button" class="close-btn" id="btn-close-m">✕</button>
         </div>
         <p style="font-size:12.5px;color:var(--text-muted);">可使用手機鍵盤麥克風語音輸入，直接描述你吃了什麼與份量。</p>
@@ -2198,7 +2254,7 @@
         <button type="button" class="btn btn-primary btn-block" id="btn-analyze-text">✨ AI 分析熱量與營養</button>
       `, true);
 
-      document.getElementById('btn-close-m').onclick = () => openFoodHubModal(true);
+      document.getElementById('btn-close-m').onclick = () => openFoodHubModal(true, mode);
       document.getElementById('btn-analyze-text').onclick = async () => {
         const text = document.getElementById('ai-meal-text').value.trim();
         if (!text) return;
@@ -2216,7 +2272,7 @@
 }`;
           const result = await callGemini(prompt);
           hideLoading();
-          openManualMealModal(result, null, result.note);
+          openManualMealModal(result, null, result.note, mode);
         } catch (err) {
           hideLoading();
           if (err.message !== 'NO_API_KEY') showToast('分析失敗：' + err.message);
@@ -2224,50 +2280,92 @@
       };
     }
 
-    // Manual / Confirm / Edit Meal Modal
-    function openManualMealModal(prefill = null, editIdx = null, aiNote = '') {
-      const item = prefill || { name: '', kcal: '', p: 0, f: 0, c: 0 };
+    // Manual / Confirm / Edit Meal Modal (supports 'add' +CAL and 'deduct' -CAL)
+    function openManualMealModal(prefill = null, editIdx = null, aiNote = '', mode = 'add') {
+      const isDeduct = mode === 'deduct';
+      const rawItem = prefill || { name: '', kcal: '', p: 0, f: 0, c: 0 };
+      // Display positive magnitudes in inputs for clarity, then apply sign on save
+      const dispKcal = rawItem.kcal !== '' && rawItem.kcal !== undefined ? Math.abs(Number(rawItem.kcal)) : '';
+      const dispP = Math.abs(Number(rawItem.p) || 0);
+      const dispF = Math.abs(Number(rawItem.f) || 0);
+      const dispC = Math.abs(Number(rawItem.c) || 0);
+      let dispName = rawItem.name || '';
+      if (isDeduct && dispName && !dispName.startsWith('剩餘') && !dispName.startsWith('扣除')) {
+        dispName = `剩餘：${dispName}`;
+      }
+
+      const quickRatioHtml = (editIdx !== null && !isDeduct && dispKcal > 0) ? `
+        <div class="field">
+          <label>🍱 沒吃完快速扣減比例（點選自動重算）</label>
+          <div class="chip-group" id="edit-leftover-chips">
+            <button type="button" class="choice-chip" data-keep="0.75">剩 25% (吃75%)</button>
+            <button type="button" class="choice-chip" data-keep="0.7">剩 30% (吃70%)</button>
+            <button type="button" class="choice-chip" data-keep="0.5">剩一半 (吃50%)</button>
+          </div>
+        </div>` : '';
+
       openModal(`
         <div class="modal-header">
-          <div class="modal-title">${editIdx !== null ? '✏️ 編輯飲食項目' : '✅ 確認飲食內容'}</div>
+          <div class="modal-title">${editIdx !== null ? '✏️ 編輯飲食項目' : (isDeduct ? '➖ 確認扣除剩餘食物 (-CAL)' : '✅ 確認飲食內容 (+CAL)')}</div>
           <button type="button" class="close-btn" id="btn-close-m">✕</button>
         </div>
         ${aiNote ? `<div style="background:rgba(52,211,153,0.12);border:1px solid rgba(52,211,153,0.3);padding:8px 10px;border-radius:10px;font-size:12px;color:var(--primary);">💡 AI 提醒：${aiNote}</div>` : ''}
+        ${quickRatioHtml}
         <div class="field">
-          <label>餐點名稱</label>
-          <input type="text" class="input" id="f-name" value="${item.name || ''}" placeholder="例如：烤鮭魚便當">
+          <label>${isDeduct ? '剩餘食物名稱' : '餐點名稱'}</label>
+          <input type="text" class="input" id="f-name" value="${dispName}" placeholder="${isDeduct ? '例如：剩餘半碗拉麵' : '例如：烤鮭魚便當'}">
         </div>
         <div class="field">
-          <label>熱量 (kcal)</label>
-          <input type="number" class="input" id="f-kcal" value="${item.kcal ?? ''}" placeholder="550">
+          <label>${isDeduct ? '扣除熱量 (-kcal)' : '熱量 (+kcal)'}</label>
+          <input type="number" class="input" id="f-kcal" value="${dispKcal}" placeholder="${isDeduct ? '200' : '550'}">
         </div>
         <div class="row-3">
           <div class="field">
-            <label style="color:var(--protein)">蛋白質 (g)</label>
-            <input type="number" class="input" id="f-p" value="${item.p ?? 0}">
+            <label style="color:var(--protein)">${isDeduct ? '扣蛋白質 (g)' : '蛋白質 (g)'}</label>
+            <input type="number" class="input" id="f-p" value="${dispP}">
           </div>
           <div class="field">
-            <label style="color:var(--fat)">脂肪 (g)</label>
-            <input type="number" class="input" id="f-f" value="${item.f ?? 0}">
+            <label style="color:var(--fat)">${isDeduct ? '扣脂肪 (g)' : '脂肪 (g)'}</label>
+            <input type="number" class="input" id="f-f" value="${dispF}">
           </div>
           <div class="field">
-            <label style="color:var(--carbs)">碳水 (g)</label>
-            <input type="number" class="input" id="f-c" value="${item.c ?? 0}">
+            <label style="color:var(--carbs)">${isDeduct ? '扣碳水 (g)' : '碳水 (g)'}</label>
+            <input type="number" class="input" id="f-c" value="${dispC}">
           </div>
         </div>
+        ${!isDeduct ? `
         <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--text-muted);cursor:pointer;">
           <input type="checkbox" id="f-save-quick"> 同時加入「常用餐點庫」方便下次一鍵選取
-        </label>
-        <button type="button" class="btn btn-primary btn-block" id="btn-save-meal">儲存紀錄</button>
+        </label>` : ''}
+        <button type="button" class="btn ${isDeduct ? '' : 'btn-primary'} btn-block" id="btn-save-meal" style="${isDeduct ? 'background:var(--warning);color:#1E1B18;' : ''}">
+          ${isDeduct ? '確認扣除剩餘熱量' : '儲存紀錄'}
+        </button>
       `, true);
 
-      document.getElementById('btn-close-m').onclick = () => { if (editIdx !== null) openFoodHubModal(false); else openFoodHubModal(true); };
+      document.getElementById('btn-close-m').onclick = () => { if (editIdx !== null) openFoodHubModal(false); else openFoodHubModal(true, mode); };
+
+      sheet.querySelectorAll('#edit-leftover-chips .choice-chip').forEach(btn => {
+        btn.onclick = () => {
+          const keep = Number(btn.dataset.keep);
+          document.getElementById('f-kcal').value = Math.round(dispKcal * keep);
+          document.getElementById('f-p').value = Math.round(dispP * keep);
+          document.getElementById('f-f').value = Math.round(dispF * keep);
+          document.getElementById('f-c').value = Math.round(dispC * keep);
+          showToast(`已依實際食用 ${Math.round(keep * 100)}% 重算數值`);
+        };
+      });
+
       document.getElementById('btn-save-meal').onclick = () => {
-        const name = document.getElementById('f-name').value.trim() || '未命名餐點';
-        const kcal = Math.max(0, Number(document.getElementById('f-kcal').value) || 0);
-        const p = Math.max(0, Number(document.getElementById('f-p').value) || 0);
-        const f = Math.max(0, Number(document.getElementById('f-f').value) || 0);
-        const c = Math.max(0, Number(document.getElementById('f-c').value) || 0);
+        const defaultName = isDeduct ? '剩餘食物扣除' : '未命名餐點';
+        let name = document.getElementById('f-name').value.trim() || defaultName;
+        if (isDeduct && !name.startsWith('剩餘') && !name.startsWith('扣除')) {
+          name = `剩餘：${name}`;
+        }
+        const sign = isDeduct ? -1 : 1;
+        const kcal = sign * Math.abs(Number(document.getElementById('f-kcal').value) || 0);
+        const p = sign * Math.abs(Number(document.getElementById('f-p').value) || 0);
+        const f = sign * Math.abs(Number(document.getElementById('f-f').value) || 0);
+        const c = sign * Math.abs(Number(document.getElementById('f-c').value) || 0);
 
         const day = getDayData(currentDate);
         const record = { name, kcal, p, f, c, time: new Date().toTimeString().slice(0, 5) };
@@ -2278,13 +2376,14 @@
           day.foods.push(record);
         }
 
-        if (document.getElementById('f-save-quick').checked) {
+        const saveQuickEl = document.getElementById('f-save-quick');
+        if (!isDeduct && saveQuickEl && saveQuickEl.checked) {
           state.quickFoods.unshift({ name, kcal, p, f, c });
         }
 
         saveState();
-        closeModal();
-        showToast(`已記錄「${name}」(${kcal} kcal)`);
+        openFoodHubModal(false);
+        showToast(isDeduct ? `已扣除「${name}」(${kcal} kcal)` : `已記錄「${name}」(+${kcal} kcal)`);
       };
     }
 
@@ -2309,7 +2408,7 @@
           ${list || '<p style="font-size:13px;color:var(--text-muted);">目前沒有常用餐點</p>'}
         </div>
       `);
-      document.getElementById('btn-close-m').onclick = () => openFoodHubModal(true);
+      document.getElementById('btn-close-m').onclick = () => openFoodHubModal(true, mode);
       sheet.querySelectorAll('[data-pick-q]').forEach(btn => {
         btn.onclick = () => {
           const item = state.quickFoods[Number(btn.dataset.pickQ)];
@@ -2607,17 +2706,19 @@
     // ==========================================
     // 7. Wire Up Events & Boot
     // ==========================================
+    function shiftDateStr(dateStr, deltaDays) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d + deltaDays));
+      return dt.toISOString().slice(0, 10);
+    }
+
     document.getElementById('btn-prev-day').onclick = () => {
-      const d = new Date(currentDate + 'T00:00:00');
-      d.setDate(d.getDate() - 1);
-      currentDate = d.toISOString().slice(0, 10);
+      currentDate = shiftDateStr(currentDate, -1);
       renderAll();
     };
 
     document.getElementById('btn-next-day').onclick = () => {
-      const d = new Date(currentDate + 'T00:00:00');
-      d.setDate(d.getDate() + 1);
-      currentDate = d.toISOString().slice(0, 10);
+      currentDate = shiftDateStr(currentDate, 1);
       renderAll();
     };
 
@@ -2732,10 +2833,43 @@
     document.addEventListener('gesturestart', (e) => e.preventDefault());
     document.addEventListener('gesturechange', (e) => e.preventDefault());
 
+    async function autoSyncFromCloudOnLoad() {
+      const url = (state.profile.gasWebAppUrl || '').trim();
+      const name = (state.profile.name || '').trim();
+      const bday = state.profile.birthday;
+      if (!state.onboarded || !url || !name || !bday) return;
+
+      const dot = document.getElementById('sync-dot');
+      if (dot) dot.className = 'sync-dot syncing';
+
+      try {
+        const userKey = getUserUniqueKey(name, bday);
+        const res = await fetch(`${url}?action=restore&userKey=${encodeURIComponent(userKey)}`);
+        const data = await res.json();
+        if (data && data.status === 'ok' && data.backup) {
+          const localKey = state.profile.geminiApiKey;
+          state = mergeBackupState(data.backup, url);
+          // Preserve local API key if cloud backup didn't store one
+          if (localKey && !state.profile.geminiApiKey) {
+            state.profile.geminiApiKey = localKey;
+          }
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          renderAll();
+          if (dot) dot.className = 'sync-dot ok';
+        } else {
+          if (dot) dot.className = 'sync-dot ok';
+        }
+      } catch (e) {
+        if (dot) dot.className = 'sync-dot err';
+      }
+    }
+
     // Boot
     renderAll();
     if (!state.onboarded || !state.profile.name) {
       openOnboardingModal();
+    } else {
+      autoSyncFromCloudOnLoad();
     }
   </script>
 </body>

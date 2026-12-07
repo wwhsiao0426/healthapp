@@ -795,14 +795,14 @@
           <text x="237" y="95" fill="#94A3B8" font-size="8.5" font-weight="600" text-anchor="start">預算</text>
 
           <!-- Remaining Kcal Display in Clean Upper Open Dial Space -->
-          <text x="130" y="64" fill="#94A3B8" font-size="9.5" font-weight="600" text-anchor="middle">今日剩餘熱量</text>
-          <text id="hero-remaining" x="130" y="90" fill="#34D399" font-size="26" font-weight="800" text-anchor="middle" style="font-variant-numeric:tabular-nums;">1454</text>
-          <text x="130" y="102" fill="#94A3B8" font-size="9" font-weight="700" text-anchor="middle">kcal</text>
+          <text x="130" y="56" fill="#94A3B8" font-size="9.5" font-weight="600" text-anchor="middle">今日剩餘熱量</text>
+          <text id="hero-remaining" x="130" y="83" fill="#34D399" font-size="27" font-weight="800" text-anchor="middle" style="font-variant-numeric:tabular-nums;">1454</text>
+          <text x="130" y="96" fill="#94A3B8" font-size="9" font-weight="700" text-anchor="middle">kcal</text>
 
-          <!-- Needle (Semi-transparent blade so upper readout stays crisp) -->
+          <!-- Needle (Semi-transparent slender blade so upper readout stays crisp) -->
           <g id="kcal-needle" transform="rotate(-120 130 118)" style="transition: transform 0.45s cubic-bezier(0.22,1,0.36,1);" filter="url(#needleGlow)">
-            <polygon points="127.8,118 130,34 132.2,118" fill="#34D399" fill-opacity="0.88"/>
-            <circle cx="130" cy="118" r="6.5" fill="#0B1713" stroke="#34D399" stroke-width="2.5"/>
+            <polygon points="128.4,118 130,35 131.6,118" fill="#34D399" fill-opacity="0.68"/>
+            <circle cx="130" cy="118" r="6" fill="#0B1713" stroke="#34D399" stroke-width="2.5"/>
           </g>
 
           <!-- Consumed / Budget Sub-readout at Bottom Opening -->
@@ -880,6 +880,37 @@
         </div>
       </div>
     </section>
+
+    <!-- 5. Weight & 7-Day Fat-Loss Progress Card -->
+    <section class="water-bar" id="weight-trend-card" role="button" tabindex="0" style="padding:12px 14px;gap:12px;cursor:pointer;background:linear-gradient(145deg, var(--surface) 0%, #0E1F19 100%);">
+      <div style="display:flex;flex-direction:column;gap:2px;flex-shrink:0;min-width:98px;">
+        <div style="font-size:0.72rem;color:var(--text-muted);font-weight:600;display:flex;align-items:center;gap:4px;">
+          <span>⚖️ 目前體重</span>
+          <span style="color:var(--primary);font-size:0.7rem;">✎</span>
+        </div>
+        <div style="display:flex;align-items:baseline;gap:4px;">
+          <span id="card-weight-val" style="font-size:1.45rem;font-weight:800;color:var(--text);font-variant-numeric:tabular-nums;">88.0</span>
+          <span style="font-size:0.75rem;color:var(--text-muted);font-weight:600;">kg</span>
+        </div>
+        <div id="card-weight-diff" style="font-size:0.68rem;color:var(--primary);font-weight:600;">點擊記錄今日體重</div>
+      </div>
+
+      <div style="width:1px;align-self:stretch;background:var(--border);"></div>
+
+      <div style="display:flex;flex-direction:column;gap:5px;flex:1;min-width:0;">
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.73rem;font-weight:600;">
+          <span style="color:var(--text-muted);">📉 近 7 日累積赤字</span>
+          <span id="card-7d-deficit" style="color:var(--primary);font-variant-numeric:tabular-nums;">0 kcal</span>
+        </div>
+        <div class="water-mini-track" style="height:6px;background:rgba(52,211,153,0.14);">
+          <div class="progress-fill" id="card-7d-bar" style="width:0%;background:linear-gradient(90deg, #34D399, #38BDF8);"></div>
+        </div>
+        <div id="card-7d-fat" style="font-size:0.69rem;color:var(--text-muted);display:flex;justify-content:space-between;">
+          <span>預估減脂 ≈ <strong id="card-7d-kg" style="color:var(--text);">0.00</strong> kg</span>
+          <span id="card-7d-days" style="color:var(--text-muted);">有紀錄 0/7 天</span>
+        </div>
+      </div>
+    </section>
   </div>
 
   <!-- Hidden File Inputs -->
@@ -931,6 +962,7 @@
         fontScale: 1,
         weightRemindDays: 7,
         lastWeightUpdate: new Date().toISOString().slice(0, 10),
+        weightHistory: [],
         geminiApiKey: '',
         gasWebAppUrl: DEFAULT_GAS_URL
       },
@@ -1116,6 +1148,17 @@
         }
       }
 
+      const wMap = new Map();
+      for (const item of (cloudBackup.profile?.weightHistory || [])) {
+        if (item && item.date) wMap.set(item.date, Number(item.weight));
+      }
+      for (const item of (state.profile?.weightHistory || [])) {
+        if (item && item.date) wMap.set(item.date, Number(item.weight));
+      }
+      const mergedWeightHist = Array.from(wMap.entries())
+        .map(([date, weight]) => ({ date, weight }))
+        .sort((a, b) => a.date.localeCompare(b.date));
+
       return {
         ...structuredClone(defaultState),
         ...cloudBackup,
@@ -1123,6 +1166,7 @@
         profile: {
           ...defaultState.profile,
           ...(cloudBackup.profile || {}),
+          weightHistory: mergedWeightHist,
           gasWebAppUrl: gasUrl
         },
         days: mergedDays,
@@ -1139,6 +1183,47 @@
       } catch (e) {
         return null;
       }
+    }
+
+    function recordWeightEntry(newWeight, dateStr = currentDate) {
+      const w = Number(newWeight);
+      if (!w || w <= 0) return;
+      state.profile.weight = w;
+      state.profile.lastWeightUpdate = todayStr();
+      if (!Array.isArray(state.profile.weightHistory)) {
+        state.profile.weightHistory = [];
+      }
+      const idx = state.profile.weightHistory.findIndex(item => item.date === dateStr);
+      if (idx >= 0) {
+        state.profile.weightHistory[idx].weight = w;
+      } else {
+        state.profile.weightHistory.push({ date: dateStr, weight: w });
+        state.profile.weightHistory.sort((a, b) => a.date.localeCompare(b.date));
+      }
+    }
+
+    function getSevenDayDeficitStats(endDateStr) {
+      let totalDeficit = 0;
+      let activeDays = 0;
+      let targetWeeklyDeficit = Math.max(700, (Number(state.profile.deficit) || 300) * 7);
+
+      for (let i = 0; i < 7; i++) {
+        const dStr = shiftDateStr(endDateStr, -i);
+        const day = state.days[dStr];
+        // Count days where user logged food or workout
+        if (day && ((day.foods && day.foods.length > 0) || (day.workouts && day.workouts.length > 0))) {
+          const s = getDailySummary(dStr);
+          const actualDeficit = s.tdee - s.consumed.kcal;
+          totalDeficit += actualDeficit;
+          activeDays++;
+        }
+      }
+      return {
+        totalDeficit: Math.round(totalDeficit),
+        activeDays,
+        targetWeeklyDeficit,
+        estFatKg: (totalDeficit / 7700)
+      };
     }
 
     // ==========================================
@@ -1430,6 +1515,63 @@
         const wDeg = -120 + (wRatio * 240);
         wNeedle.setAttribute('transform', `rotate(${wDeg.toFixed(1)} 55 48)`);
       }
+
+      // 5. Weight & 7-Day Fat-Loss Card
+      const curW = Number(p.weight) || 88;
+      const wValEl = document.getElementById('card-weight-val');
+      if (wValEl) wValEl.textContent = curW.toFixed(1);
+
+      const wDiffEl = document.getElementById('card-weight-diff');
+      if (wDiffEl) {
+        const hist = Array.isArray(p.weightHistory) ? p.weightHistory : [];
+        if (hist.length >= 2) {
+          const prev = Number(hist[hist.length - 2].weight);
+          const latest = Number(hist[hist.length - 1].weight);
+          const diff = latest - prev;
+          if (diff < 0) {
+            wDiffEl.style.color = 'var(--primary)';
+            wDiffEl.textContent = `較前次 ${diff.toFixed(1)} kg ↓`;
+          } else if (diff > 0) {
+            wDiffEl.style.color = 'var(--warning)';
+            wDiffEl.textContent = `較前次 +${diff.toFixed(1)} kg ↑`;
+          } else {
+            wDiffEl.style.color = 'var(--text-muted)';
+            wDiffEl.textContent = `與前次持平 0.0 kg`;
+          }
+        } else if (hist.length === 1) {
+          wDiffEl.style.color = 'var(--text-muted)';
+          wDiffEl.textContent = `基準 ${Number(hist[0].weight).toFixed(1)} kg (${hist[0].date.slice(5)})`;
+        } else {
+          wDiffEl.style.color = 'var(--primary)';
+          wDiffEl.textContent = `點擊記錄今日體重`;
+        }
+      }
+
+      const stats7d = getSevenDayDeficitStats(currentDate);
+      const def7dEl = document.getElementById('card-7d-deficit');
+      const bar7dEl = document.getElementById('card-7d-bar');
+      const kg7dEl = document.getElementById('card-7d-kg');
+      const days7dEl = document.getElementById('card-7d-days');
+
+      if (def7dEl) {
+        if (stats7d.totalDeficit >= 0) {
+          def7dEl.style.color = 'var(--primary)';
+          def7dEl.textContent = `-${stats7d.totalDeficit} kcal`;
+        } else {
+          def7dEl.style.color = 'var(--danger)';
+          def7dEl.textContent = `+${Math.abs(stats7d.totalDeficit)} kcal (超標)`;
+        }
+      }
+      if (bar7dEl) {
+        const pct7d = Math.max(0, Math.min(100, (stats7d.totalDeficit / stats7d.targetWeeklyDeficit) * 100));
+        bar7dEl.style.width = `${pct7d}%`;
+      }
+      if (kg7dEl) {
+        kg7dEl.textContent = Math.max(0, stats7d.estFatKg).toFixed(2);
+      }
+      if (days7dEl) {
+        days7dEl.textContent = `有紀錄 ${stats7d.activeDays}/7 天`;
+      }
     }
 
     // ==========================================
@@ -1607,7 +1749,8 @@
           deficit: Number(document.getElementById('ob-deficit').value) || 0,
           geminiApiKey: document.getElementById('ob-apikey').value.trim(),
           gasWebAppUrl: state.profile.gasWebAppUrl || DEFAULT_GAS_URL,
-          lastWeightUpdate: todayStr()
+          lastWeightUpdate: todayStr(),
+          weightHistory: [{ date: todayStr(), weight: Number(document.getElementById('ob-weight').value) || 70 }]
         };
 
         const applyNewAccount = () => {
@@ -2616,7 +2759,7 @@
         state.profile.birthday = document.getElementById('set-bday').value;
         state.profile.height = Number(document.getElementById('set-h').value) || 170;
         state.profile.weight = newW;
-        if (oldW !== newW) state.profile.lastWeightUpdate = todayStr();
+        if (oldW !== newW) recordWeightEntry(newW, currentDate);
         state.profile.waterGoal = Number(document.getElementById('set-water').value) || 2500;
         state.profile.fontScale = selectedFontScale;
         state.profile.weightRemindDays = Number(document.getElementById('set-remind').value) || 7;
@@ -2680,26 +2823,45 @@
       reader.readAsText(file);
     };
 
-    // Quick Weight Update Modal from Banner
+    // Quick Weight Update & History Modal
     function openQuickWeightModal() {
+      const hist = Array.isArray(state.profile.weightHistory) ? [...state.profile.weightHistory].reverse().slice(0, 6) : [];
+      const histHtml = hist.length
+        ? hist.map(h => `
+            <div class="formula-line" style="padding:3px 0;border-bottom:1px solid rgba(255,255,255,0.04);">
+              <span style="color:var(--text-muted);">${h.date}</span>
+              <span style="font-weight:700;">${Number(h.weight).toFixed(1)} kg</span>
+            </div>
+          `).join('')
+        : `<div style="font-size:12px;color:var(--text-muted);text-align:center;padding:6px;">尚無歷史紀錄，儲存後自動建立第一筆基準</div>`;
+
       openModal(`
         <div class="modal-header">
-          <div class="modal-title">⚖️ 更新最新體重</div>
+          <div class="modal-title">⚖️ 記錄體重與減脂進度</div>
           <button type="button" class="close-btn" id="btn-close-m">✕</button>
         </div>
+        <p style="font-size:12.5px;color:var(--text-muted);">更新後將自動同步重算 BMR、TDEE 與每日蛋白質建議量（每累積 7,700 kcal 熱量赤字 ≈ 減少 1 kg 體脂肪）。</p>
         <div class="field">
-          <label>目前體重 (kg)</label>
+          <label>最新體重 (kg) — 記錄日期：${currentDate}</label>
           <input type="number" step="0.1" class="input" id="qw-val" value="${state.profile.weight}">
         </div>
-        <button type="button" class="btn btn-primary btn-block" id="btn-qw-save">更新並重算 BMR</button>
+        <button type="button" class="btn btn-primary btn-block" id="btn-qw-save">儲存體重並重算代謝</button>
+        <div class="formula-box" style="margin-top:4px;">
+          <div style="font-size:12px;font-weight:700;color:var(--primary);margin-bottom:2px;">📈 近期體重紀錄</div>
+          ${histHtml}
+        </div>
       `, true);
       document.getElementById('btn-close-m').onclick = closeModal;
       document.getElementById('btn-qw-save').onclick = () => {
-        state.profile.weight = Number(document.getElementById('qw-val').value) || state.profile.weight;
-        state.profile.lastWeightUpdate = todayStr();
+        const newW = Number(document.getElementById('qw-val').value);
+        if (!newW || newW <= 0) {
+          showToast('請輸入有效的體重數字');
+          return;
+        }
+        recordWeightEntry(newW, currentDate);
         saveState();
         closeModal();
-        showToast(`體重已更新為 ${state.profile.weight} kg`);
+        showToast(`體重已更新為 ${newW.toFixed(1)} kg 並重算 BMR`);
       };
     }
 
@@ -2732,6 +2894,7 @@
     document.getElementById('btn-open-settings').onclick = openSettingsModal;
     document.getElementById('btn-alert-setup').onclick = openSettingsModal;
     document.getElementById('btn-banner-update-weight').onclick = openQuickWeightModal;
+    document.getElementById('weight-trend-card').onclick = openQuickWeightModal;
 
     // Hero card click vs inner pill clicks
     document.getElementById('hero-card').onclick = (e) => {

@@ -964,6 +964,8 @@
         lastWeightUpdate: new Date().toISOString().slice(0, 10),
         weightHistory: [],
         geminiApiKey: '',
+        geminiModel: 'gemini-4-hydrogen',
+        scaleReference: 'auto',
         gasWebAppUrl: DEFAULT_GAS_URL
       },
       // logs keyed by YYYY-MM-DD
@@ -1329,10 +1331,17 @@
         });
       }
 
+      const retiredModels = ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-4-argon'];
+      let rawModel = (state.profile.geminiModel || 'gemini-4-hydrogen').trim();
+      if (retiredModels.includes(rawModel)) {
+        rawModel = 'gemini-4-hydrogen';
+        state.profile.geminiModel = 'gemini-4-hydrogen';
+      }
+      const modelName = rawModel;
       const isAuthKey = apiKey.startsWith('AQ.');
       const endpoint = isAuthKey
-        ? 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent'
-        : `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`;
+        ? `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent`
+        : `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
       const headers = { 'Content-Type': 'application/json' };
       if (isAuthKey) headers['x-goog-api-key'] = apiKey;
 
@@ -2201,6 +2210,23 @@
       });
     }
 
+    function getScaleCalibrationInstruction() {
+      const ref = state.profile.scaleReference || 'auto';
+      const commonNote = '【空間比例尺與克數精準校準（極重要）】：若照片中出現以下標準尺寸參照物，請務必先以該物品的已知物理尺寸作為比例尺，推算食物的長寬與厚度（估算實際克數 g），並**嚴格排除該比例尺物品本身（絕不可將硬幣或卡片當成食物計算熱量）**：\n' +
+        '- 新台幣 10 元硬幣：圓形銀色金屬幣，實際直徑 2.6 cm（26 mm），厚度 2.0 mm。\n' +
+        '- 信用卡 / 悠遊卡 / 金融卡：標準 ID-1 矩形卡片，實際長 8.56 cm × 寬 5.40 cm。\n';
+      if (ref === 'coin10') {
+        return commonNote + '使用者目前預設在餐盤旁放置「新台幣 10 元硬幣（直徑 2.6 cm）」作為比例尺，請優先尋找畫面中的 10 元硬幣校準所有食材實際克數。\n';
+      }
+      if (ref === 'card') {
+        return commonNote + '使用者目前預設在餐盤旁放置「標準信用卡／悠遊卡（8.56 × 5.4 cm）」作為比例尺，請優先尋找畫面中的卡片校準所有食材實際克數。\n';
+      }
+      if (ref === 'none') {
+        return '請依據一般台灣常見餐具尺寸與食材厚度估算實際克數。\n';
+      }
+      return commonNote + '請自動偵測畫面中是否有放置「新台幣 10 元硬幣（直徑 2.6 cm）」或「標準信用卡／悠遊卡（8.56 × 5.4 cm）」，若有則以之校準食物克數；若無則依餐具尺寸估算。\n';
+    }
+
     // Photo handler (Meal, Nutrition Label, or Leftover Food auto-detection)
     document.getElementById('input-photo').onchange = async (e) => {
       const file = e.target.files[0];
@@ -2213,26 +2239,34 @@
       showLoading(isDeduct ? 'AI 正在估算剩餘未吃完食物的熱量...' : 'AI 正在辨識照片內容與營養成分...');
       try {
         const b64 = await compressImage(file);
+        const scaleInst = getScaleCalibrationInstruction();
         const prompt = isDeduct
-          ? `你是一位專業台灣營養師。使用者拍下了「沒吃完的剩餘食物」，請估算照片中剩餘未吃掉的食物熱量與三大營養素（請回傳正整數，系統會自動轉為扣除負值）。
-請回傳純 JSON 物件，格式如下：
+          ? `你是一位極度細心的台灣專業營養師。使用者拍下了「沒吃完的剩餘食物」。
+${scaleInst}請先逐一清點畫面中所有碗盤、杯子與袋裝容器內剩餘的真實食物（切勿憑空猜測不存在的品項，且排除比例尺硬幣或卡片），分別估算克數與營養後加總（回傳正整數，系統會自動轉負值）。
+請回傳純 JSON 物件：
 {
-  "name": "剩餘食物名稱（繁體中文，例如：剩餘半碗白飯與青菜）",
-  "kcal": 剩餘熱量數字(正整數),
-  "p": 蛋白質公克數(正整數),
-  "f": 脂肪公克數(正整數),
-  "c": 碳水化合物公克數(正整數),
-  "note": "扣除說明（20字內）"
+  "items": [{"item": "單品名稱與估算克數", "kcal": 整數, "p": 整數, "f": 整數, "c": 整數}],
+  "name": "剩餘食物組合名稱（例如：剩餘半碗白飯、燙青菜）",
+  "kcal": 總剩餘熱量(正整數),
+  "p": 總蛋白質公克數(正整數),
+  "f": 總脂肪公克數(正整數),
+  "c": 總碳水化合物公克數(正整數),
+  "note": "列出各別克數與扣除明細（40字內）"
 }`
-          : `你是一位專業台灣營養師。請分析這張照片（可能是餐點食物，也可能是包裝食品的營養成分表）。
-請回傳純 JSON 物件，格式如下：
+          : `你是一位極度細心的台灣專業營養師。請分析這張照片（可能是多樣餐點組合，也可能是包裝食品營養標示表）。
+${scaleInst}【重要辨識規則】：
+1. 請先從左到右、從前到後，逐一清點畫面中每一個碗、盤、杯子、塑膠袋內的真實食物，絕對不要遺漏角落飲品或袋裝食物，也絕對不要憑空捏造畫面中沒有的食物。
+2. 仔細辨別肉類/魚類紋理（如煎鮭魚塊、雞胸肉）與澱粉（地瓜、玉米）或蛋類（茶葉蛋、水煮蛋）的差異。
+3. 先在 items 陣列中逐項估算每樣食物的實際克數（g）、熱量與三大營養素，再加總為總數。
+請回傳純 JSON 物件：
 {
-  "name": "餐點或食品名稱（繁體中文，簡潔明確）",
-  "kcal": 總熱量數字(整數),
-  "p": 蛋白質公克數(整數),
-  "f": 脂肪公克數(整數),
-  "c": 碳水化合物公克數(整數),
-  "note": "簡短營養提醒（例如：高蛋白、或糖/鈉偏高警示，20字內）"
+  "items": [{"item": "單品名稱與估算克數(g)", "kcal": 整數, "p": 整數, "f": 整數, "c": 整數}],
+  "name": "完整餐點組合名稱（用頓號列出所有辨識到的品項，例如：煎鮭魚65g、茶葉蛋、水煮玉米、無糖豆漿）",
+  "kcal": 所有品項總熱量(整數),
+  "p": 所有品項總蛋白質公克數(整數),
+  "f": 所有品項總脂肪公克數(整數),
+  "c": 所有品項總碳水化合物公克數(整數),
+  "note": "簡短列出各品項克數與熱量拆解（45字內）"
 }`;
         const result = await callGemini(prompt, b64, 'image/jpeg');
         hideLoading();
@@ -2718,6 +2752,26 @@
           <div id="key-verify-status" style="font-size:12px;margin-top:2px;"></div>
         </div>
 
+        <div class="field">
+          <label>AI 視覺與營養辨識模型</label>
+          <select class="select" id="set-model">
+            <option value="gemini-4-hydrogen" ${(!p.geminiModel || ['gemini-4-hydrogen', 'gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-4-argon'].includes(p.geminiModel)) ? 'selected' : ''}>Gemini 4 Hydrogen（預設推薦：高速精準、食物比例尺首選）</option>
+            <option value="gemini-4-neon" ${p.geminiModel === 'gemini-4-neon' ? 'selected' : ''}>Gemini 4 Neon（高階旗艦：多模態影像細節極致）</option>
+            <option value="gemini-4-carbon" ${p.geminiModel === 'gemini-4-carbon' ? 'selected' : ''}>Gemini 4 Carbon（最高級旗艦：頂級推理與高精度）</option>
+            <option value="gemini-3.8-flash" ${p.geminiModel === 'gemini-3.8-flash' ? 'selected' : ''}>Gemini 3.8 Flash（輕快省額度：適合純文字或簡單餐點）</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label>📏 拍照比例尺預設（自動校準食物克數）</label>
+          <select class="select" id="set-scale-ref">
+            <option value="auto" ${(p.scaleReference || 'auto') === 'auto' ? 'selected' : ''}>自動偵測（10元硬幣 2.6cm 或 信用卡 8.56×5.4cm）</option>
+            <option value="coin10" ${p.scaleReference === 'coin10' ? 'selected' : ''}>🪙 新台幣 10 元硬幣（直徑 2.6 cm）</option>
+            <option value="card" ${p.scaleReference === 'card' ? 'selected' : ''}>💳 信用卡 / 悠遊卡（8.56 × 5.40 cm）</option>
+            <option value="none" ${p.scaleReference === 'none' ? 'selected' : ''}>不放比例尺（依一般餐具估算）</option>
+          </select>
+        </div>
+
 
 
         <button type="button" class="btn btn-primary btn-block" id="btn-save-settings">儲存設定</button>
@@ -2764,6 +2818,8 @@
         state.profile.fontScale = selectedFontScale;
         state.profile.weightRemindDays = Number(document.getElementById('set-remind').value) || 7;
         state.profile.geminiApiKey = document.getElementById('set-key').value.trim();
+        state.profile.geminiModel = document.getElementById('set-model').value;
+        state.profile.scaleReference = document.getElementById('set-scale-ref').value;
         state.profile.gasWebAppUrl = state.profile.gasWebAppUrl || DEFAULT_GAS_URL;
 
         saveState();

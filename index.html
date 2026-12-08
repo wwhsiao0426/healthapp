@@ -1625,6 +1625,24 @@
       });
     } catch (e) {}
 
+    // 餐點若帶有逐項明細(items),把每一項分行列出
+    function foodItemLines(f) {
+      if (!Array.isArray(f.items) || f.items.length < 2) return '';
+      const sign = Number(f.kcal) < 0 ? '-' : '';
+      return `<div style="margin-top:6px;display:flex;flex-direction:column;gap:3px;">${f.items.map(it => `
+        <div style="display:flex;justify-content:space-between;gap:8px;font-size:0.75rem;line-height:1.35;">
+          <span style="min-width:0;">・${esc(it.name)}<span style="color:var(--text-muted);"> 蛋${esc(it.p)}/脂${esc(it.f)}/碳${esc(it.c)}</span></span>
+          <span style="white-space:nowrap;color:var(--text-muted);">${sign}${esc(it.kcal)} kcal</span>
+        </div>`).join('')}</div>`;
+    }
+    // 名稱仍是系統自動串接的長字串時,改用簡短標題,明細另列
+    function foodDisplayName(f) {
+      if (Array.isArray(f.items) && f.items.length >= 2 && f.name === f.items.map(i => i.name).join('、')) {
+        return `🍱 ${f.items.length} 項餐點`;
+      }
+      return f.name;
+    }
+
     function renderAll() {
       const p = state.profile;
       applyFontScale(p.fontScale);
@@ -2077,8 +2095,9 @@
         ? day.foods.map(f => `
           <div class="food-item">
             <div>
-              <div class="food-item-name">${esc(f.name)}</div>
+              <div class="food-item-name">${esc(foodDisplayName(f))}</div>
               <div class="food-item-meta">蛋 ${esc(f.p)}g ・ 脂 ${esc(f.f)}g ・ 碳 ${esc(f.c)}g</div>
+              ${foodItemLines(f)}
             </div>
             <div style="font-weight:700;color:var(--primary);">${esc(f.kcal)} kcal</div>
           </div>
@@ -2416,8 +2435,9 @@
         return `
         <div class="food-item" style="${isNeg ? 'border-color:rgba(245,158,11,0.35);background:rgba(245,158,11,0.06);' : ''}">
           <div style="flex:1;min-width:0;">
-            <div class="food-item-name" style="color:${kcalColor};">${esc(f.name)}</div>
+            <div class="food-item-name" style="color:${kcalColor};">${esc(foodDisplayName(f))}</div>
             <div class="food-item-meta">${kcalPrefix}${esc(f.kcal)} kcal ・ 蛋 ${esc(f.p)}g / 脂 ${esc(f.f)}g / 碳 ${esc(f.c)}g</div>
+            ${foodItemLines(f)}
           </div>
           <div style="display:flex;gap:5px;">
             <button type="button" class="btn btn-secondary btn-sm" data-edit-f="${idx}">編輯</button>
@@ -2562,7 +2582,7 @@ ${scaleInst}【重要辨識規則】：
       const totals = () => items.reduce((a, it) => {
         if (!it.on) return a;
         const r = it.pct / 100;
-        a.kcal += it.kcal * r; a.p += it.p * r; a.f += it.f * r; a.c += it.c * r;
+        a.kcal += Math.round(it.kcal * r); a.p += Math.round(it.p * r); a.f += Math.round(it.f * r); a.c += Math.round(it.c * r);
         return a;
       }, { kcal: 0, p: 0, f: 0, c: 0 });
 
@@ -2623,14 +2643,24 @@ ${scaleInst}【重要辨識規則】：
         b.onclick = () => { items.forEach(it => { it.pct = Number(b.dataset.all); }); refresh(); };
       });
       document.getElementById('btn-close-m').onclick = () => openFoodHubModal(true, mode);
-      document.getElementById('btn-adj-skip').onclick = () => openManualMealModal(result, null, result.note, mode);
+      const asRecordItems = (list) => list.map(it => ({
+        name: it.name, kcal: Math.round(it.kcal), p: Math.round(it.p), f: Math.round(it.f), c: Math.round(it.c)
+      }));
+      document.getElementById('btn-adj-skip').onclick = () => openManualMealModal({
+        name: result.name, kcal: result.kcal, p: result.p, f: result.f, c: result.c,
+        items: asRecordItems(items)
+      }, null, result.note, mode);
       document.getElementById('btn-adj-next').onclick = () => {
         const used = items.filter(it => it.on && it.pct > 0);
         if (!used.length) { showToast('請至少保留一個品項'); return; }
         const t = totals();
         openManualMealModal({
           name: used.map(scaleName).join('、'),
-          kcal: Math.round(t.kcal), p: Math.round(t.p), f: Math.round(t.f), c: Math.round(t.c)
+          kcal: Math.round(t.kcal), p: Math.round(t.p), f: Math.round(t.f), c: Math.round(t.c),
+          items: asRecordItems(used.map(it => {
+            const r = it.pct / 100;
+            return { name: scaleName(it), kcal: it.kcal * r, p: it.p * r, f: it.f * r, c: it.c * r };
+          }))
         }, null, result.note, mode);
       };
       refresh();
@@ -2847,6 +2877,12 @@ ${scaleInst}【重要辨識規則】：
         </div>
         ${aiNote ? `<div style="background:rgba(52,211,153,0.12);border:1px solid rgba(52,211,153,0.3);padding:8px 10px;border-radius:10px;font-size:12px;color:var(--primary);">💡 AI 提醒：${esc(aiNote)}</div>` : ''}
         ${quickRatioHtml}
+        ${Array.isArray(rawItem.items) && rawItem.items.length >= 2 ? `
+        <div class="field">
+          <label>🔎 AI 逐項估算</label>
+          <div class="formula-box">${rawItem.items.map(it => `
+            <div class="formula-line"><span>${esc(it.name)}</span><span>${esc(it.kcal)} kcal</span></div>`).join('')}</div>
+        </div>` : ''}
         <div class="field">
           <label>${isDeduct ? '剩餘食物名稱' : '餐點名稱'}</label>
           <input type="text" class="input" id="f-name" value="${esc(dispName)}" placeholder="${isDeduct ? '例如：剩餘半碗拉麵' : '例如：烤鮭魚便當'}">
@@ -2905,6 +2941,11 @@ ${scaleInst}【重要辨識規則】：
 
         const day = getDayData(currentDate);
         const record = { name, kcal, p, f, c, time: new Date().toTimeString().slice(0, 5) };
+        // 總熱量沒被手動改動時,保留逐項明細;改過就捨棄,避免明細與總數不一致
+        const srcItems = Array.isArray(rawItem.items) ? rawItem.items : [];
+        if (srcItems.length >= 2 && Math.abs(kcal) === srcItems.reduce((a, it) => a + (Number(it.kcal) || 0), 0)) {
+          record.items = srcItems;
+        }
 
         if (editIdx !== null) {
           day.foods[editIdx] = record;
@@ -3467,7 +3508,7 @@ ${scaleInst}【重要辨識規則】：
     // ==========================================
     // 8. Auto-update check (改完檔案後，記得把 APP_VERSION 改成新的值)
     // ==========================================
-    const APP_VERSION = '2026-12-08.3';
+    const APP_VERSION = '2026-12-08.4';
 
     async function checkForAppUpdate() {
       try {

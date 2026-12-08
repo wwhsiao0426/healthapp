@@ -1070,10 +1070,24 @@
       return Math.round((met * 3.5 * weightKg / 200) * minutes);
     }
 
+    // 某一天當時的體重：取「當天或之前最近一筆」紀錄；比第一筆還早的日期用第一筆；沒有紀錄則用目前體重
+    function weightOn(dateStr) {
+      const hist = (state.profile.weightHistory || [])
+        .filter(h => h && h.date && Number(h.weight) > 0)
+        .sort((a, b) => a.date.localeCompare(b.date));
+      if (!hist.length) return Number(state.profile.weight) || 70;
+      let pick = hist[0];
+      for (const h of hist) {
+        if (h.date <= dateStr) pick = h; else break;
+      }
+      return Number(pick.weight);
+    }
+
     function getDailySummary(dateStr) {
       const p = state.profile;
       const day = getDayData(dateStr);
-      const bmr = calculateBMR(p, dateStr);
+      const dayWeight = weightOn(dateStr);
+      const bmr = calculateBMR({ ...p, weight: dayWeight }, dateStr);
       const neatKcal = Math.round(bmr * 0.2); // 日常基礎活動消耗 (久坐/通勤係數 1.2)
       const workoutKcal = day.workouts.reduce((sum, w) => sum + (Number(w.kcal) || 0), 0);
       const tdee = bmr + neatKcal + workoutKcal;
@@ -1091,7 +1105,7 @@
       const remaining = targetKcal - consumed.kcal;
 
       // Macro targets: Protein 1.6g/kg, Fat 0.8g/kg, Carbs = remainder
-      const w = Number(p.weight) || 70;
+      const w = dayWeight;
       const targetP = Math.round(w * 1.6);
       const targetF = Math.round(w * 0.8);
       const remForCarbs = Math.max(120, targetKcal - (targetP * 4) - (targetF * 9));
@@ -1101,6 +1115,7 @@
 
       return {
         age: calculateAge(p.birthday, dateStr),
+        weight: dayWeight,
         bmr,
         neatKcal,
         tdee,
@@ -1222,7 +1237,6 @@
     function recordWeightEntry(newWeight, dateStr = currentDate) {
       const w = Number(newWeight);
       if (!w || w <= 0) return;
-      state.profile.weight = w;
       state.profile.lastWeightUpdate = todayStr();
       if (!Array.isArray(state.profile.weightHistory)) {
         state.profile.weightHistory = [];
@@ -1234,6 +1248,9 @@
         state.profile.weightHistory.push({ date: dateStr, weight: w });
         state.profile.weightHistory.sort((a, b) => a.date.localeCompare(b.date));
       }
+      // 「目前體重」永遠是日期最新的那一筆（補記過去某天的體重不會蓋掉目前體重）
+      const hist = state.profile.weightHistory;
+      state.profile.weight = Number(hist[hist.length - 1].weight);
     }
 
     function getSevenDayDeficitStats(endDateStr) {
@@ -1942,7 +1959,7 @@
         </div>
 
         <div class="formula-box">
-          <div class="formula-line"><span>基礎代謝 BMR (${sum.age}歲 / ${state.profile.weight}kg)</span><span>${sum.bmr} kcal</span></div>
+          <div class="formula-line"><span>基礎代謝 BMR (${sum.age}歲 / ${sum.weight}kg)</span><span>${sum.bmr} kcal</span></div>
           <div class="formula-line"><span>日常活動消耗 (NEAT, BMR × 20%)</span><span>+${sum.neatKcal} kcal</span></div>
           ${workoutRows}
           <div class="formula-line" style="font-weight:700;color:var(--primary);"><span>今日總消耗 TDEE</span><span>${sum.tdee} kcal</span></div>
@@ -2007,7 +2024,7 @@
     // --- D. Workout Day Toggle & MET / Distance Calculator Modal ---
     function openWorkoutModal() {
       const day = getDayData(currentDate);
-      const w = Number(state.profile.weight) || 70;
+      const w = weightOn(currentDate);
       let calcMode = 'distance'; // 'distance' or 'time'
 
       const existingHtml = day.workouts.length
@@ -3194,7 +3211,7 @@ ${scaleInst}【重要辨識規則】：
     // ==========================================
     // 8. Auto-update check (改完檔案後，記得把 APP_VERSION 改成新的值)
     // ==========================================
-    const APP_VERSION = '2026-12-07.4';
+    const APP_VERSION = '2026-12-08.1';
 
     async function checkForAppUpdate() {
       try {

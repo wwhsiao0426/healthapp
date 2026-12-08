@@ -1625,6 +1625,35 @@
       });
     } catch (e) {}
 
+    // 餐別:早餐/午餐/晚餐/點心/消夜
+    const MEALS = [
+      { key: 'breakfast', label: '早餐', icon: '🌅' },
+      { key: 'lunch', label: '午餐', icon: '☀️' },
+      { key: 'dinner', label: '晚餐', icon: '🌆' },
+      { key: 'snack', label: '點心', icon: '🍪' },
+      { key: 'late', label: '消夜', icon: '🌙' }
+    ];
+    function guessMeal() {
+      const h = new Date().getHours();
+      if (h >= 5 && h < 10) return 'breakfast';
+      if (h >= 10 && h < 14) return 'lunch';
+      if (h >= 14 && h < 17) return 'snack';
+      if (h >= 17 && h < 21) return 'dinner';
+      return 'late';
+    }
+    function mealBadge(f) {
+      const m = MEALS.find(x => x.key === f.meal);
+      return m ? `<span style="font-size:0.68rem;font-weight:700;padding:1px 7px;border-radius:999px;margin-right:6px;background:rgba(52,211,153,0.16);color:var(--primary);white-space:nowrap;">${m.icon} ${m.label}</span>` : '';
+    }
+    function mealSummaryHtml(foods) {
+      const parts = MEALS.map(m => {
+        const sum = foods.filter(f => f.meal === m.key).reduce((a, f) => a + (Number(f.kcal) || 0), 0);
+        const has = foods.some(f => f.meal === m.key);
+        return has ? `<span style="white-space:nowrap;">${m.icon} ${m.label} <strong style="color:var(--text);">${Math.round(sum)}</strong></span>` : '';
+      }).filter(Boolean);
+      return parts.length ? `<div style="display:flex;flex-wrap:wrap;gap:4px 12px;font-size:0.75rem;color:var(--text-muted);">${parts.join('')}</div>` : '';
+    }
+
     // 餐點若帶有逐項明細(items),把每一項分行列出
     function foodItemLines(f) {
       if (!Array.isArray(f.items) || f.items.length < 2) return '';
@@ -2095,7 +2124,7 @@
         ? day.foods.map(f => `
           <div class="food-item">
             <div>
-              <div class="food-item-name">${esc(foodDisplayName(f))}</div>
+              <div class="food-item-name">${mealBadge(f)}${esc(foodDisplayName(f))}</div>
               <div class="food-item-meta">蛋 ${esc(f.p)}g ・ 脂 ${esc(f.f)}g ・ 碳 ${esc(f.c)}g</div>
               ${foodItemLines(f)}
             </div>
@@ -2435,7 +2464,7 @@
         return `
         <div class="food-item" style="${isNeg ? 'border-color:rgba(245,158,11,0.35);background:rgba(245,158,11,0.06);' : ''}">
           <div style="flex:1;min-width:0;">
-            <div class="food-item-name" style="color:${kcalColor};">${esc(foodDisplayName(f))}</div>
+            <div class="food-item-name" style="color:${kcalColor};">${mealBadge(f)}${esc(foodDisplayName(f))}</div>
             <div class="food-item-meta">${kcalPrefix}${esc(f.kcal)} kcal ・ 蛋 ${esc(f.p)}g / 脂 ${esc(f.f)}g / 碳 ${esc(f.c)}g</div>
             ${foodItemLines(f)}
           </div>
@@ -2452,6 +2481,7 @@
           <div class="modal-title">🍽️ 當日飲食紀錄 (${day.foods.length} 筆)</div>
           <button type="button" class="close-btn" id="btn-close-m">✕</button>
         </div>
+        ${mealSummaryHtml(day.foods)}
         <div style="display:flex;flex-direction:column;gap:8px;max-height:48dvh;overflow-y:auto;">
           ${listHtml}
         </div>
@@ -2860,6 +2890,7 @@ ${scaleInst}【重要辨識規則】：
         dispName = `剩餘：${dispName}`;
       }
 
+      let selectedMeal = MEALS.some(m => m.key === rawItem.meal) ? rawItem.meal : guessMeal();
       const quickRatioHtml = (editIdx !== null && !isDeduct && dispKcal > 0) ? `
         <div class="field">
           <label>🍱 沒吃完快速扣減比例（點選自動重算）</label>
@@ -2883,6 +2914,12 @@ ${scaleInst}【重要辨識規則】：
           <div class="formula-box">${rawItem.items.map(it => `
             <div class="formula-line"><span>${esc(it.name)}</span><span>${esc(it.kcal)} kcal</span></div>`).join('')}</div>
         </div>` : ''}
+        <div class="field">
+          <label>餐別</label>
+          <div class="chip-group" id="f-meal-chips">
+            ${MEALS.map(m => `<button type="button" class="choice-chip ${m.key === selectedMeal ? 'active' : ''}" data-meal="${m.key}">${m.icon} ${m.label}</button>`).join('')}
+          </div>
+        </div>
         <div class="field">
           <label>${isDeduct ? '剩餘食物名稱' : '餐點名稱'}</label>
           <input type="text" class="input" id="f-name" value="${esc(dispName)}" placeholder="${isDeduct ? '例如：剩餘半碗拉麵' : '例如：烤鮭魚便當'}">
@@ -2916,6 +2953,14 @@ ${scaleInst}【重要辨識規則】：
 
       document.getElementById('btn-close-m').onclick = () => { if (editIdx !== null) openFoodHubModal(false); else openFoodHubModal(true, mode); };
 
+      sheet.querySelectorAll('#f-meal-chips .choice-chip').forEach(btn => {
+        btn.onclick = () => {
+          sheet.querySelectorAll('#f-meal-chips .choice-chip').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          selectedMeal = btn.dataset.meal;
+        };
+      });
+
       sheet.querySelectorAll('#edit-leftover-chips .choice-chip').forEach(btn => {
         btn.onclick = () => {
           const keep = Number(btn.dataset.keep);
@@ -2940,7 +2985,7 @@ ${scaleInst}【重要辨識規則】：
         const c = sign * Math.abs(Number(document.getElementById('f-c').value) || 0);
 
         const day = getDayData(currentDate);
-        const record = { name, kcal, p, f, c, time: new Date().toTimeString().slice(0, 5) };
+        const record = { name, kcal, p, f, c, meal: selectedMeal, time: new Date().toTimeString().slice(0, 5) };
         // 總熱量沒被手動改動時,保留逐項明細;改過就捨棄,避免明細與總數不一致
         const srcItems = Array.isArray(rawItem.items) ? rawItem.items : [];
         if (srcItems.length >= 2 && Math.abs(kcal) === srcItems.reduce((a, it) => a + (Number(it.kcal) || 0), 0)) {
@@ -2989,7 +3034,7 @@ ${scaleInst}【重要辨識規則】：
       sheet.querySelectorAll('[data-pick-q]').forEach(btn => {
         btn.onclick = () => {
           const item = state.quickFoods[Number(btn.dataset.pickQ)];
-          getDayData(currentDate).foods.push({ ...item, time: new Date().toTimeString().slice(0, 5) });
+          getDayData(currentDate).foods.push({ ...item, meal: guessMeal(), time: new Date().toTimeString().slice(0, 5) });
           saveState();
           closeModal();
           showToast(`已一鍵記錄「${item.name}」`);
@@ -3067,6 +3112,7 @@ ${scaleInst}【重要辨識規則】：
               p: pick.p,
               f: pick.f,
               c: pick.c,
+              meal: guessMeal(),
               time: new Date().toTimeString().slice(0, 5)
             });
             saveState();
@@ -3508,7 +3554,7 @@ ${scaleInst}【重要辨識規則】：
     // ==========================================
     // 8. Auto-update check (改完檔案後，記得把 APP_VERSION 改成新的值)
     // ==========================================
-    const APP_VERSION = '2026-12-08.4';
+    const APP_VERSION = '2026-12-08.5';
 
     async function checkForAppUpdate() {
       try {

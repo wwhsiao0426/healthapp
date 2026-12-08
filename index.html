@@ -1675,6 +1675,11 @@
     const backdrop = document.getElementById('modal-backdrop');
     const sheet = document.getElementById('modal-sheet');
 
+    // 把文字放進 HTML 前先跳脫特殊符號（餐點名稱、姓名、AI 回傳內容都要用）
+    function esc(v) {
+      return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
     function openModal(html, center = false) {
       sheet.innerHTML = html;
       backdrop.classList.toggle('center', center);
@@ -1783,7 +1788,7 @@
         <div class="row-2">
           <div class="field">
             <label>姓名 / 暱稱 *</label>
-            <input type="text" class="input" id="ob-name" placeholder="請輸入姓名或暱稱" value="${p.name}">
+            <input type="text" class="input" id="ob-name" placeholder="請輸入姓名或暱稱" value="${esc(p.name)}">
           </div>
           <div class="field">
             <label>生理性別</label>
@@ -1796,7 +1801,7 @@
 
         <div class="field">
           <label>出生年月日 (自動計算年齡)</label>
-          <input type="date" class="input" id="ob-birthday" value="${p.birthday}">
+          <input type="date" class="input" id="ob-birthday" value="${esc(p.birthday)}">
         </div>
 
         <div class="row-2">
@@ -1823,7 +1828,7 @@
         <div class="field">
           <label>Gemini API Key (選填，可稍後設定)</label>
           <div style="display:flex;gap:8px;">
-            <input type="password" class="input" id="ob-apikey" placeholder="AQ.Ab8... 或 AIzaSy..." value="${p.geminiApiKey}" style="flex:1;">
+            <input type="password" class="input" id="ob-apikey" placeholder="AQ.Ab8... 或 AIzaSy..." value="${esc(p.geminiApiKey)}" style="flex:1;">
             <button type="button" class="btn btn-secondary btn-sm" id="btn-ob-verify-key" style="white-space:nowrap;">🔍 驗證金鑰</button>
           </div>
           <div id="ob-key-verify-status" style="font-size:12px;margin-top:2px;"></div>
@@ -1900,7 +1905,7 @@
                 <button type="button" class="close-btn" id="btn-close-m">✕</button>
               </div>
               <p style="font-size:13px;color:var(--text-muted);">
-                Google Drive 中已存在 <strong>「${name} (${birthday})」</strong> 的健康日誌試算表（最後更新：${lastUpd}）。請問你要如何處理？
+                Google Drive 中已存在 <strong>「${esc(name)} (${esc(birthday)})」</strong> 的健康日誌試算表（最後更新：${esc(lastUpd)}）。請問你要如何處理？
               </p>
               <div style="display:flex;flex-direction:column;gap:10px;margin-top:4px;">
                 <button type="button" class="btn btn-primary btn-block" id="btn-conflict-merge">
@@ -1937,17 +1942,17 @@
       const day = getDayData(currentDate);
 
       const workoutRows = day.workouts.length
-        ? day.workouts.map(w => `<div class="formula-line"><span>🔥 ${w.name} (${w.detail || (w.minutes ? w.minutes + '分鐘' : '自訂')})</span><span style="color:var(--primary)">+${w.kcal} kcal</span></div>`).join('')
+        ? day.workouts.map(w => `<div class="formula-line"><span>🔥 ${esc(w.name)} (${esc(w.detail || (w.minutes ? w.minutes + '分鐘' : '自訂'))})</span><span style="color:var(--primary)">+${esc(w.kcal)} kcal</span></div>`).join('')
         : `<div class="formula-line"><span style="color:var(--text-muted)">🌿 今日無運動消耗</span><span>+0 kcal</span></div>`;
 
       const foodRows = day.foods.length
         ? day.foods.map(f => `
           <div class="food-item">
             <div>
-              <div class="food-item-name">${f.name}</div>
-              <div class="food-item-meta">蛋 ${f.p}g ・ 脂 ${f.f}g ・ 碳 ${f.c}g</div>
+              <div class="food-item-name">${esc(f.name)}</div>
+              <div class="food-item-meta">蛋 ${esc(f.p)}g ・ 脂 ${esc(f.f)}g ・ 碳 ${esc(f.c)}g</div>
             </div>
-            <div style="font-weight:700;color:var(--primary);">${f.kcal} kcal</div>
+            <div style="font-weight:700;color:var(--primary);">${esc(f.kcal)} kcal</div>
           </div>
         `).join('')
         : `<div style="font-size:13px;color:var(--text-muted);text-align:center;padding:12px;">今日尚未記錄任何飲食</div>`;
@@ -2029,12 +2034,12 @@
 
       const existingHtml = day.workouts.length
         ? day.workouts.map((item, idx) => {
-          const detailText = item.detail ? `${item.detail} ・ ` : (item.minutes ? `${item.minutes} 分鐘 ・ ` : '');
+          const detailText = item.detail ? `${esc(item.detail)} ・ ` : (item.minutes ? `${esc(item.minutes)} 分鐘 ・ ` : '');
           return `
           <div class="food-item">
             <div>
-              <div class="food-item-name">🔥 ${item.name}</div>
-              <div class="food-item-meta">${detailText}消耗 ${item.kcal} kcal</div>
+              <div class="food-item-name">🔥 ${esc(item.name)}</div>
+              <div class="food-item-meta">${detailText}消耗 ${esc(item.kcal)} kcal</div>
             </div>
             <button type="button" class="btn btn-danger btn-sm" data-del-w="${idx}">刪除</button>
           </div>
@@ -2283,8 +2288,8 @@
         return `
         <div class="food-item" style="${isNeg ? 'border-color:rgba(245,158,11,0.35);background:rgba(245,158,11,0.06);' : ''}">
           <div style="flex:1;min-width:0;">
-            <div class="food-item-name" style="color:${kcalColor};">${f.name}</div>
-            <div class="food-item-meta">${kcalPrefix}${f.kcal} kcal ・ 蛋 ${f.p}g / 脂 ${f.f}g / 碳 ${f.c}g</div>
+            <div class="food-item-name" style="color:${kcalColor};">${esc(f.name)}</div>
+            <div class="food-item-meta">${kcalPrefix}${esc(f.kcal)} kcal ・ 蛋 ${esc(f.p)}g / 脂 ${esc(f.f)}g / 碳 ${esc(f.c)}g</div>
           </div>
           <div style="display:flex;gap:5px;">
             <button type="button" class="btn btn-secondary btn-sm" data-edit-f="${idx}">編輯</button>
@@ -2608,11 +2613,11 @@ ${scaleInst}【重要辨識規則】：
           <div class="modal-title">${editIdx !== null ? '✏️ 編輯飲食項目' : (isDeduct ? '➖ 確認扣除剩餘食物 (-KCAL)' : '✅ 確認飲食內容 (+KCAL)')}</div>
           <button type="button" class="close-btn" id="btn-close-m">✕</button>
         </div>
-        ${aiNote ? `<div style="background:rgba(52,211,153,0.12);border:1px solid rgba(52,211,153,0.3);padding:8px 10px;border-radius:10px;font-size:12px;color:var(--primary);">💡 AI 提醒：${aiNote}</div>` : ''}
+        ${aiNote ? `<div style="background:rgba(52,211,153,0.12);border:1px solid rgba(52,211,153,0.3);padding:8px 10px;border-radius:10px;font-size:12px;color:var(--primary);">💡 AI 提醒：${esc(aiNote)}</div>` : ''}
         ${quickRatioHtml}
         <div class="field">
           <label>${isDeduct ? '剩餘食物名稱' : '餐點名稱'}</label>
-          <input type="text" class="input" id="f-name" value="${dispName}" placeholder="${isDeduct ? '例如：剩餘半碗拉麵' : '例如：烤鮭魚便當'}">
+          <input type="text" class="input" id="f-name" value="${esc(dispName)}" placeholder="${isDeduct ? '例如：剩餘半碗拉麵' : '例如：烤鮭魚便當'}">
         </div>
         <div class="field">
           <label>${isDeduct ? '扣除熱量 (-kcal)' : '熱量 (+kcal)'}</label>
@@ -2691,8 +2696,8 @@ ${scaleInst}【重要辨識規則】：
       const list = state.quickFoods.map((q, i) => `
         <div class="food-item">
           <div style="flex:1;">
-            <div class="food-item-name">${q.name}</div>
-            <div class="food-item-meta">${q.kcal} kcal ・ 蛋 ${q.p}g / 脂 ${q.f}g / 碳 ${q.c}g</div>
+            <div class="food-item-name">${esc(q.name)}</div>
+            <div class="food-item-meta">${esc(q.kcal)} kcal ・ 蛋 ${esc(q.p)}g / 脂 ${esc(q.f)}g / 碳 ${esc(q.c)}g</div>
           </div>
           <button type="button" class="btn btn-primary btn-sm" data-pick-q="${i}">+ 記錄</button>
         </div>
@@ -2757,12 +2762,12 @@ ${scaleInst}【重要辨識規則】：
         const cardsHtml = options.map((opt, idx) => `
           <div class="rec-card">
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
-              <div style="font-weight:700;font-size:14.5px;">${opt.name}</div>
-              <span style="color:var(--primary);font-weight:700;font-size:13px;white-space:nowrap;">${opt.kcal} kcal</span>
+              <div style="font-weight:700;font-size:14.5px;">${esc(opt.name)}</div>
+              <span style="color:var(--primary);font-weight:700;font-size:13px;white-space:nowrap;">${esc(opt.kcal)} kcal</span>
             </div>
-            <div style="font-size:12px;color:var(--text-muted);">${opt.desc}</div>
+            <div style="font-size:12px;color:var(--text-muted);">${esc(opt.desc)}</div>
             <div style="display:flex;justify-content:space-between;align-items:center;margin-top:2px;">
-              <span style="font-size:11.5px;color:var(--text-muted);">蛋 ${opt.p}g ・ 脂 ${opt.f}g ・ 碳 ${opt.c}g</span>
+              <span style="font-size:11.5px;color:var(--text-muted);">蛋 ${esc(opt.p)}g ・ 脂 ${esc(opt.f)}g ・ 碳 ${esc(opt.c)}g</span>
               <button type="button" class="btn btn-primary btn-sm" data-adopt="${idx}">就吃這個 (直接記錄)</button>
             </div>
           </div>
@@ -2815,7 +2820,7 @@ ${scaleInst}【重要辨識規則】：
         <div class="row-2">
           <div class="field">
             <label>姓名 / 暱稱</label>
-            <input type="text" class="input" id="set-name" value="${p.name}">
+            <input type="text" class="input" id="set-name" value="${esc(p.name)}">
           </div>
           <div class="field">
             <label>性別 (目前自動算得 ${age} 歲)</label>
@@ -2829,7 +2834,7 @@ ${scaleInst}【重要辨識規則】：
         <div class="row-3">
           <div class="field">
             <label>生日</label>
-            <input type="date" class="input" id="set-bday" value="${p.birthday}">
+            <input type="date" class="input" id="set-bday" value="${esc(p.birthday)}">
           </div>
           <div class="field">
             <label>身高 (cm)</label>
@@ -2868,7 +2873,7 @@ ${scaleInst}【重要辨識規則】：
         <div class="field">
           <label>Gemini API Key</label>
           <div style="display:flex;gap:8px;">
-            <input type="password" class="input" id="set-key" value="${p.geminiApiKey}" placeholder="AQ.Ab8... 或 AIzaSy..." style="flex:1;">
+            <input type="password" class="input" id="set-key" value="${esc(p.geminiApiKey)}" placeholder="AQ.Ab8... 或 AIzaSy..." style="flex:1;">
             <button type="button" class="btn btn-secondary btn-sm" id="btn-verify-key" style="white-space:nowrap;">🔍 驗證金鑰</button>
           </div>
           <div id="key-verify-status" style="font-size:12px;margin-top:2px;"></div>
@@ -3009,7 +3014,7 @@ ${scaleInst}【重要辨識規則】：
       const histHtml = hist.length
         ? hist.map(h => `
             <div class="formula-line" style="padding:3px 0;border-bottom:1px solid rgba(255,255,255,0.04);">
-              <span style="color:var(--text-muted);">${h.date}</span>
+              <span style="color:var(--text-muted);">${esc(h.date)}</span>
               <span style="font-weight:700;">${Number(h.weight).toFixed(1)} kg</span>
             </div>
           `).join('')
@@ -3022,7 +3027,7 @@ ${scaleInst}【重要辨識規則】：
         </div>
         <p style="font-size:12.5px;color:var(--text-muted);">更新後將自動同步重算 BMR、TDEE 與每日蛋白質建議量（每累積 7,700 kcal 熱量赤字 ≈ 減少 1 kg 體脂肪）。</p>
         <div class="field">
-          <label>最新體重 (kg) — 記錄日期：${currentDate}</label>
+          <label>最新體重 (kg) — 記錄日期：${esc(currentDate)}</label>
           <input type="number" step="0.1" class="input" id="qw-val" value="${state.profile.weight}">
         </div>
         <button type="button" class="btn btn-primary btn-block" id="btn-qw-save">儲存體重並重算代謝</button>
@@ -3211,7 +3216,7 @@ ${scaleInst}【重要辨識規則】：
     // ==========================================
     // 8. Auto-update check (改完檔案後，記得把 APP_VERSION 改成新的值)
     // ==========================================
-    const APP_VERSION = '2026-12-08.1';
+    const APP_VERSION = '2026-12-08.2';
 
     async function checkForAppUpdate() {
       try {

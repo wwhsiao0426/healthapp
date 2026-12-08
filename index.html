@@ -8,6 +8,18 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="VITA log">
   <meta name="theme-color" content="#0B1713">
+  <script>
+    // 套用主題(放在 head,避免開啟時閃一下)。主題偏好只存在本機,不跟雲端同步。
+    (function () {
+      try {
+        var pref = localStorage.getItem('vita_theme') || 'dark';
+        var t = pref === 'auto' ? (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : pref;
+        document.documentElement.setAttribute('data-theme', t);
+        var m = document.querySelector('meta[name="theme-color"]');
+        if (m) m.setAttribute('content', { light: '#F1F6F3', oled: '#000000', dark: '#0B1713' }[t] || '#0B1713');
+      } catch (e) {}
+    })();
+  </script>
   <title>VITA log — 極簡飲食與代謝日誌</title>
   <style>
     :root {
@@ -30,7 +42,105 @@
       --radius: 18px;
       --radius-sm: 12px;
       --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+      --field: #0B1713;
+      --hub: #0E1F19;
+      --on-primary: #042F2E;
+      --warn-text: #FCD34D;
+      --warn-text2: #FDE68A;
+      --water-text: #7DD3FC;
+      --track: rgba(255, 255, 255, 0.08);
+      --macro-bg: rgba(0, 0, 0, 0.22);
+      --scrim: rgba(0, 0, 0, 0.72);
+      --toast-bg: #1E293B;
+      --toast-text: #F8FAFC;
+      --faint-line: rgba(255, 255, 255, 0.04);
+      --svg-track1: rgba(255, 255, 255, 0.05);
+      --svg-track2: rgba(255, 255, 255, 0.1);
+      --svg-tick: rgba(255, 255, 255, 0.28);
+      color-scheme: dark;
     }
+
+    /* 淺色主題 */
+    :root[data-theme="light"] {
+      --bg: #F1F6F3;
+      --surface: #FFFFFF;
+      --surface-2: #E6F0EB;
+      --surface-hover: #D9E8E1;
+      --border: rgba(15, 42, 34, 0.13);
+      --border-strong: rgba(5, 150, 105, 0.45);
+      --text: #0F2A22;
+      --text-muted: #5A6B65;
+      --primary: #059669;
+      --primary-dark: #047857;
+      --protein: #2563EB;
+      --fat: #C77A06;
+      --carbs: #DB2777;
+      --water: #0284C7;
+      --warning: #B45309;
+      --danger: #DC2626;
+      --shadow: 0 8px 24px rgba(15, 42, 34, 0.10);
+      --field: #F4F8F6;
+      --hub: #F1F7F4;
+      --on-primary: #FFFFFF;
+      --warn-text: #92400E;
+      --warn-text2: #92400E;
+      --water-text: #0369A1;
+      --track: rgba(15, 42, 34, 0.09);
+      --macro-bg: rgba(15, 42, 34, 0.05);
+      --scrim: rgba(15, 30, 25, 0.5);
+      --toast-bg: #0F2A22;
+      --toast-text: #F0FDF4;
+      --faint-line: rgba(15, 42, 34, 0.07);
+      --svg-track1: rgba(15, 42, 34, 0.06);
+      --svg-track2: rgba(15, 42, 34, 0.12);
+      --svg-tick: rgba(15, 42, 34, 0.3);
+      color-scheme: light;
+    }
+
+    /* 純黑夜間主題 (OLED) */
+    :root[data-theme="oled"] {
+      --bg: #000000;
+      --surface: #0A100E;
+      --surface-2: #131C18;
+      --surface-hover: #1A2621;
+      --border: rgba(255, 255, 255, 0.10);
+      --text: #D9E6DF;
+      --text-muted: #8190A0;
+      --primary: #2DBE8A;
+      --field: #000000;
+      --hub: #050908;
+      --macro-bg: rgba(255, 255, 255, 0.04);
+      --scrim: rgba(0, 0, 0, 0.85);
+      --toast-bg: #131C18;
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+    }
+
+    /* SVG 內寫死的顏色改走主題變數 */
+    svg [fill="#94A3B8"] { fill: var(--text-muted); }
+    svg [fill="#0B1713"] { fill: var(--surface); }
+    svg [fill="#34D399"] { fill: var(--primary); }
+    svg [fill="#FBBF24"] { fill: var(--fat); }
+    svg [fill="#F87171"] { fill: var(--danger); }
+    svg [fill="#38BDF8"] { fill: var(--water); }
+    svg [fill="#7DD3FC"] { fill: var(--water-text); }
+    svg [stroke="#34D399"] { stroke: var(--primary); }
+    svg [stroke="#FBBF24"] { stroke: var(--fat); }
+    svg [stroke="#38BDF8"] { stroke: var(--water); }
+    svg [stroke="rgba(255,255,255,0.05)"] { stroke: var(--svg-track1); }
+    svg [stroke="rgba(255,255,255,0.1)"] { stroke: var(--svg-track2); }
+    svg [stroke="rgba(255,255,255,0.28)"] { stroke: var(--svg-tick); }
+
+    /* 拍照份量微調 */
+    .adj-row { background: var(--field); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 9px 10px; display: flex; flex-direction: column; gap: 6px; }
+    .adj-row.off { opacity: 0.45; }
+    .adj-head { display: flex; align-items: center; gap: 8px; font-size: 0.8438rem; font-weight: 600; }
+    .adj-head input { width: 18px; height: 18px; accent-color: var(--primary); flex-shrink: 0; }
+    .adj-meta { font-size: 0.7188rem; color: var(--text-muted); }
+    .adj-step { display: flex; align-items: center; gap: 6px; }
+    .adj-step .btn { padding: 6px 12px; min-width: 40px; }
+    .adj-step input[type=number] { text-align: center; padding: 7px 4px; }
+    .adj-total { background: var(--macro-bg); border-radius: var(--radius-sm); padding: 10px 12px; display: flex; justify-content: space-between; align-items: baseline; font-size: 0.78rem; }
+    .adj-total strong { font-size: 1.25rem; color: var(--primary); }
 
     html {
       font-size: calc(16px * var(--font-scale, 1));
@@ -168,7 +278,7 @@
 
     /* Hero Card */
     .hero-card {
-      background: linear-gradient(165deg, var(--surface) 0%, #0E1F19 100%);
+      background: linear-gradient(165deg, var(--surface) 0%, var(--hub) 100%);
       border: 1px solid var(--border);
       border-radius: var(--radius);
       padding: 18px;
@@ -241,7 +351,7 @@
     .pill-btn.active-workout {
       background: rgba(245, 158, 11, 0.18);
       border-color: rgba(245, 158, 11, 0.5);
-      color: #FCD34D;
+      color: var(--warn-text);
     }
 
     .pill-btn.deficit {
@@ -252,7 +362,7 @@
 
     .progress-track {
       height: 8px;
-      background: rgba(255, 255, 255, 0.07);
+      background: var(--track);
       border-radius: 999px;
       overflow: hidden;
       margin: 14px 0;
@@ -278,7 +388,7 @@
     }
 
     .macro-box {
-      background: rgba(0, 0, 0, 0.22);
+      background: var(--macro-bg);
       padding: 9px 10px;
       border-radius: var(--radius-sm);
     }
@@ -293,7 +403,7 @@
 
     .macro-bar {
       height: 5px;
-      background: rgba(255, 255, 255, 0.08);
+      background: var(--track);
       border-radius: 999px;
       overflow: hidden;
     }
@@ -332,7 +442,7 @@
 
     .btn-food-log {
       background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
-      color: #042F2E;
+      color: var(--on-primary);
     }
 
     .btn-ai-rec {
@@ -394,7 +504,7 @@
     .w-btn {
       background: rgba(56, 189, 248, 0.14);
       border: 1px solid rgba(56, 189, 248, 0.35);
-      color: #7DD3FC;
+      color: var(--water-text);
       padding: 5px 8px;
       border-radius: 8px;
       font-size: 0.7188rem;
@@ -415,7 +525,7 @@
       border-radius: var(--radius-sm);
       padding: 10px 12px;
       font-size: 0.75rem;
-      color: #FDE68A;
+      color: var(--warn-text2);
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -427,7 +537,7 @@
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(0, 0, 0, 0.72);
+      background: var(--scrim);
       backdrop-filter: blur(4px);
       display: flex;
       align-items: flex-end;
@@ -489,7 +599,7 @@
     }
 
     .input, .select, .textarea {
-      background: #0B1713;
+      background: var(--field);
       border: 1px solid var(--border);
       color: var(--text);
       border-radius: var(--radius-sm);
@@ -522,7 +632,7 @@
     }
 
     .choice-chip {
-      background: #0B1713;
+      background: var(--field);
       border: 1px solid var(--border);
       color: var(--text-muted);
       padding: 7px 11px;
@@ -549,7 +659,7 @@
       justify-content: center;
       gap: 6px;
     }
-    .btn-primary { background: var(--primary); color: #042F2E; }
+    .btn-primary { background: var(--primary); color: var(--on-primary); }
     .btn-secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
     .btn-danger { background: rgba(248, 113, 113, 0.16); color: var(--danger); border: 1px solid rgba(248, 113, 113, 0.35); }
     .btn-sm { padding: 6px 10px; font-size: 0.75rem; border-radius: 8px; }
@@ -557,7 +667,7 @@
 
     /* Food List Items */
     .food-item {
-      background: #0B1713;
+      background: var(--field);
       border: 1px solid var(--border);
       border-radius: var(--radius-sm);
       padding: 10px 12px;
@@ -577,7 +687,7 @@
     }
 
     .method-card {
-      background: #0B1713;
+      background: var(--field);
       border: 1px solid var(--border);
       border-radius: var(--radius-sm);
       padding: 14px 12px;
@@ -593,7 +703,7 @@
     .method-sub { font-size: 0.7188rem; color: var(--text-muted); }
 
     .formula-box {
-      background: #0B1713;
+      background: var(--field);
       border: 1px solid var(--border);
       border-radius: var(--radius-sm);
       padding: 12px;
@@ -605,7 +715,7 @@
     .formula-line { display: flex; justify-content: space-between; }
 
     .rec-card {
-      background: #0B1713;
+      background: var(--field);
       border: 1px solid var(--border);
       border-radius: var(--radius-sm);
       padding: 12px;
@@ -643,8 +753,8 @@
       bottom: 24px;
       left: 50%;
       transform: translateX(-50%);
-      background: #1E293B;
-      color: #F8FAFC;
+      background: var(--toast-bg);
+      color: var(--toast-text);
       border: 1px solid rgba(255, 255, 255, 0.15);
       padding: 9px 16px;
       border-radius: 999px;
@@ -882,7 +992,7 @@
     </section>
 
     <!-- 5. Weight & 7-Day Fat-Loss Progress Card -->
-    <section class="water-bar" id="weight-trend-card" role="button" tabindex="0" style="padding:12px 14px;gap:12px;cursor:pointer;background:linear-gradient(145deg, var(--surface) 0%, #0E1F19 100%);">
+    <section class="water-bar" id="weight-trend-card" role="button" tabindex="0" style="padding:12px 14px;gap:12px;cursor:pointer;background:linear-gradient(145deg, var(--surface) 0%, var(--hub) 100%);">
       <div style="display:flex;flex-direction:column;gap:2px;flex-shrink:0;min-width:98px;">
         <div style="font-size:0.72rem;color:var(--text-muted);font-weight:600;display:flex;align-items:center;gap:4px;">
           <span>⚖️ 目前體重</span>
@@ -1497,6 +1607,24 @@
       document.documentElement.style.setProperty('--font-scale', s);
     }
 
+    // 主題:auto(跟隨手機) / dark / light / oled。只存本機 localStorage('vita_theme')。
+    function getThemePref() {
+      try { return localStorage.getItem('vita_theme') || 'dark'; } catch (e) { return 'dark'; }
+    }
+    function applyTheme(pref = getThemePref()) {
+      const t = pref === 'auto'
+        ? (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
+        : pref;
+      document.documentElement.setAttribute('data-theme', t);
+      const m = document.querySelector('meta[name="theme-color"]');
+      if (m) m.setAttribute('content', { light: '#F1F6F3', oled: '#000000', dark: '#0B1713' }[t] || '#0B1713');
+    }
+    try {
+      window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => {
+        if (getThemePref() === 'auto') applyTheme('auto');
+      });
+    } catch (e) {}
+
     function renderAll() {
       const p = state.profile;
       applyFontScale(p.fontScale);
@@ -1544,8 +1672,8 @@
       const remEl = document.getElementById('hero-remaining');
       const remRounded = Math.round(sum.remaining);
       remEl.textContent = remRounded;
-      const nColor = remRounded < 0 ? '#F87171' : (sum.consumed.kcal / sum.targetKcal > 0.85 ? '#FBBF24' : '#34D399');
-      remEl.setAttribute('fill', nColor);
+      const nColor = remRounded < 0 ? 'var(--danger)' : (sum.consumed.kcal / sum.targetKcal > 0.85 ? 'var(--fat)' : 'var(--primary)');
+      remEl.style.fill = nColor;
 
       const budgetValEl = document.getElementById('gauge-budget-val');
       if (budgetValEl) budgetValEl.textContent = sum.targetKcal;
@@ -2228,7 +2356,7 @@
             <div class="modal-title">${titleHtml}</div>
             <button type="button" class="close-btn" id="btn-close-m">✕</button>
           </div>
-          ${isDeduct ? `<div style="background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.35);padding:8px 10px;border-radius:10px;font-size:12px;color:#FCD34D;">🍱 剩餘食物扣除模式：分析後的熱量與營養素將自動以<strong>負值 (-kcal)</strong> 從今日攝取中扣回。</div>` : ''}
+          ${isDeduct ? `<div style="background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.35);padding:8px 10px;border-radius:10px;font-size:12px;color:var(--warn-text);">🍱 剩餘食物扣除模式：分析後的熱量與營養素將自動以<strong>負值 (-kcal)</strong> 從今日攝取中扣回。</div>` : ''}
           <div class="method-grid">
             <button type="button" class="method-card" id="m-photo">
               <span class="method-title">📸 AI 拍照辨識</span>
@@ -2309,7 +2437,7 @@
         </div>
         <div class="row-2" style="gap:8px;">
           <button type="button" class="btn btn-primary" id="btn-go-add-meal" style="padding:12px 8px;">＋ 增加食物 (+KCAL)</button>
-          <button type="button" class="btn" id="btn-go-deduct-meal" style="padding:12px 8px;background:rgba(245,158,11,0.18);border:1px solid rgba(245,158,11,0.5);color:#FCD34D;">－ 剩餘食物 (-KCAL)</button>
+          <button type="button" class="btn" id="btn-go-deduct-meal" style="padding:12px 8px;background:rgba(245,158,11,0.18);border:1px solid rgba(245,158,11,0.5);color:var(--warn-text);">－ 剩餘食物 (-KCAL)</button>
         </div>
       `);
 
@@ -2397,12 +2525,116 @@ ${scaleInst}【重要辨識規則】：
 }`;
         const result = await callGemini(prompt, b64, 'image/jpeg');
         hideLoading();
-        openManualMealModal(result, null, result.note, mode);
+        openPhotoAdjustModal(result, mode, b64);
       } catch (err) {
         hideLoading();
         if (err.message !== 'NO_API_KEY') showToast('辨識失敗：' + err.message);
       }
     };
+
+    // 拍照辨識後的份量微調:每個品項可勾選/取消、用百分比調整,即時重算總熱量與三大營養素
+    function openPhotoAdjustModal(result, mode, b64) {
+      const isDeduct = mode === 'deduct';
+      const items = (Array.isArray(result.items) ? result.items : [])
+        .filter(it => it && it.item && Number.isFinite(Number(it.kcal)))
+        .map(it => ({
+          name: String(it.item),
+          kcal: Math.abs(Number(it.kcal)) || 0,
+          p: Math.abs(Number(it.p)) || 0,
+          f: Math.abs(Number(it.f)) || 0,
+          c: Math.abs(Number(it.c)) || 0,
+          pct: 100,
+          on: true
+        }));
+      // AI 沒有回傳品項明細時,直接進入原本的確認視窗
+      if (!items.length) { openManualMealModal(result, null, result.note, mode); return; }
+
+      const scaleName = (it) => {
+        if (it.pct === 100) return it.name;
+        const r = it.pct / 100;
+        let hit = false;
+        const out = it.name.replace(/(\d+(?:\.\d+)?)\s*(g|公克|克)/gi, (m, n, u) => {
+          hit = true;
+          return (Math.round(Number(n) * r * 10) / 10) + u;
+        });
+        return hit ? out : `${it.name}(${it.pct}%)`;
+      };
+      const totals = () => items.reduce((a, it) => {
+        if (!it.on) return a;
+        const r = it.pct / 100;
+        a.kcal += it.kcal * r; a.p += it.p * r; a.f += it.f * r; a.c += it.c * r;
+        return a;
+      }, { kcal: 0, p: 0, f: 0, c: 0 });
+
+      openModal(`
+        <div class="modal-header">
+          <div class="modal-title">📏 微調份量${isDeduct ? '（剩餘食物）' : ''}</div>
+          <button type="button" class="close-btn" id="btn-close-m">✕</button>
+        </div>
+        <img alt="" src="data:image/jpeg;base64,${b64}" style="width:100%;max-height:150px;object-fit:cover;border-radius:12px;">
+        <p style="font-size:0.75rem;color:var(--text-muted);">AI 辨識出以下品項。依你${isDeduct ? '實際剩下' : '實際吃下'}的份量調整百分比，或取消勾選沒吃的品項。</p>
+        <div class="chip-group" id="adj-all">
+          <span style="font-size:0.72rem;color:var(--text-muted);align-self:center;">全部：</span>
+          ${[50, 75, 100, 125, 150].map(v => `<button type="button" class="choice-chip" data-all="${v}">${v}%</button>`).join('')}
+        </div>
+        <div id="adj-list" style="display:flex;flex-direction:column;gap:8px;">
+          ${items.map((it, i) => `
+            <div class="adj-row" data-i="${i}">
+              <label class="adj-head"><input type="checkbox" checked><span class="adj-name">${esc(it.name)}</span></label>
+              <div class="adj-meta" data-meta></div>
+              <div class="adj-step">
+                <button type="button" class="btn btn-secondary btn-sm" data-d="-10">−10</button>
+                <input type="number" class="input" inputmode="numeric" min="0" max="500" step="5" value="100" style="flex:1;min-width:0;">
+                <span style="font-size:0.8rem;">%</span>
+                <button type="button" class="btn btn-secondary btn-sm" data-d="10">+10</button>
+              </div>
+            </div>`).join('')}
+        </div>
+        <div class="adj-total"><span id="adj-macros"></span><span><strong id="adj-kcal">0</strong> kcal</span></div>
+        <button type="button" class="btn btn-primary btn-block" id="btn-adj-next">下一步：確認並儲存</button>
+        <button type="button" class="btn btn-secondary btn-block" id="btn-adj-skip">略過微調，直接使用 AI 結果</button>
+      `);
+
+      const rows = [...sheet.querySelectorAll('.adj-row')];
+      const refresh = () => {
+        rows.forEach((row, i) => {
+          const it = items[i], r = it.pct / 100;
+          row.classList.toggle('off', !it.on);
+          row.querySelector('[data-meta]').textContent =
+            `${Math.round(it.kcal * r)} kcal · 蛋白 ${Math.round(it.p * r)} · 脂肪 ${Math.round(it.f * r)} · 碳水 ${Math.round(it.c * r)}`;
+          const inp = row.querySelector('input[type=number]');
+          if (document.activeElement !== inp) inp.value = it.pct;
+        });
+        const t = totals();
+        document.getElementById('adj-kcal').textContent = Math.round(t.kcal);
+        document.getElementById('adj-macros').textContent =
+          `蛋白 ${Math.round(t.p)}g · 脂肪 ${Math.round(t.f)}g · 碳水 ${Math.round(t.c)}g`;
+      };
+      const clampPct = (v) => Math.max(0, Math.min(500, Math.round(Number(v) || 0)));
+
+      rows.forEach((row, i) => {
+        row.querySelector('input[type=checkbox]').onchange = (e) => { items[i].on = e.target.checked; refresh(); };
+        row.querySelector('input[type=number]').oninput = (e) => { items[i].pct = clampPct(e.target.value); refresh(); };
+        row.querySelectorAll('[data-d]').forEach(b => {
+          b.onclick = () => { items[i].pct = clampPct(items[i].pct + Number(b.dataset.d)); refresh(); };
+        });
+      });
+      sheet.querySelectorAll('#adj-all [data-all]').forEach(b => {
+        b.onclick = () => { items.forEach(it => { it.pct = Number(b.dataset.all); }); refresh(); };
+      });
+      document.getElementById('btn-close-m').onclick = () => openFoodHubModal(true, mode);
+      document.getElementById('btn-adj-skip').onclick = () => openManualMealModal(result, null, result.note, mode);
+      document.getElementById('btn-adj-next').onclick = () => {
+        const used = items.filter(it => it.on && it.pct > 0);
+        if (!used.length) { showToast('請至少保留一個品項'); return; }
+        const t = totals();
+        openManualMealModal({
+          name: used.map(scaleName).join('、'),
+          kcal: Math.round(t.kcal), p: Math.round(t.p), f: Math.round(t.f), c: Math.round(t.c)
+        }, null, result.note, mode);
+      };
+      refresh();
+    }
 
     // Voice Recognition Meal Input (Web Speech API + Gemini AI)
     function openVoiceMealModal(mode = 'add') {
@@ -2871,6 +3103,16 @@ ${scaleInst}【重要辨識規則】：
         </div>
 
         <div class="field">
+          <label>🌙 外觀主題（只存在這支手機，即時套用）</label>
+          <div class="chip-group" id="set-theme-chips">
+            <button type="button" class="choice-chip ${getThemePref() === 'auto' ? 'active' : ''}" data-theme="auto">自動（跟隨手機）</button>
+            <button type="button" class="choice-chip ${getThemePref() === 'dark' ? 'active' : ''}" data-theme="dark">深色</button>
+            <button type="button" class="choice-chip ${getThemePref() === 'light' ? 'active' : ''}" data-theme="light">淺色</button>
+            <button type="button" class="choice-chip ${getThemePref() === 'oled' ? 'active' : ''}" data-theme="oled">純黑夜間</button>
+          </div>
+        </div>
+
+        <div class="field">
           <label>Gemini API Key</label>
           <div style="display:flex;gap:8px;">
             <input type="password" class="input" id="set-key" value="${esc(p.geminiApiKey)}" placeholder="AQ.Ab8... 或 AIzaSy..." style="flex:1;">
@@ -2925,6 +3167,15 @@ ${scaleInst}【重要辨識規則】：
           btn.classList.add('active');
           selectedFontScale = Number(btn.dataset.scale) || 1;
           applyFontScale(selectedFontScale);
+        };
+      });
+
+      sheet.querySelectorAll('#set-theme-chips .choice-chip').forEach(btn => {
+        btn.onclick = () => {
+          sheet.querySelectorAll('#set-theme-chips .choice-chip').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          try { localStorage.setItem('vita_theme', btn.dataset.theme); } catch (e) {}
+          applyTheme(btn.dataset.theme);
         };
       });
 
@@ -3013,7 +3264,7 @@ ${scaleInst}【重要辨識規則】：
       const hist = Array.isArray(state.profile.weightHistory) ? [...state.profile.weightHistory].reverse().slice(0, 6) : [];
       const histHtml = hist.length
         ? hist.map(h => `
-            <div class="formula-line" style="padding:3px 0;border-bottom:1px solid rgba(255,255,255,0.04);">
+            <div class="formula-line" style="padding:3px 0;border-bottom:1px solid var(--faint-line);">
               <span style="color:var(--text-muted);">${esc(h.date)}</span>
               <span style="font-weight:700;">${Number(h.weight).toFixed(1)} kg</span>
             </div>
@@ -3216,7 +3467,7 @@ ${scaleInst}【重要辨識規則】：
     // ==========================================
     // 8. Auto-update check (改完檔案後，記得把 APP_VERSION 改成新的值)
     // ==========================================
-    const APP_VERSION = '2026-12-08.2';
+    const APP_VERSION = '2026-12-08.3';
 
     async function checkForAppUpdate() {
       try {

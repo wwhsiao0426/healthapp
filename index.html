@@ -2599,7 +2599,13 @@ ${scaleInst}【重要辨識規則】：
           c: Math.abs(Number(it.c)) || 0,
           pct: 100,
           on: true
-        }));
+        }))
+        .map(it => {
+          // 品名中恰好有一個「xxg」時,視為基準重量,可直接改克數
+          const m = [...it.name.matchAll(/(\d+(?:\.\d+)?)\s*(?:g|公克|克)/gi)];
+          it.base = (m.length === 1 && Number(m[0][1]) > 0) ? Number(m[0][1]) : null;
+          return it;
+        });
       // AI 沒有回傳品項明細時,直接進入原本的確認視窗
       if (!items.length) { openManualMealModal(result, null, result.note, mode); return; }
 
@@ -2636,6 +2642,12 @@ ${scaleInst}【重要辨識規則】：
             <div class="adj-row" data-i="${i}">
               <label class="adj-head"><input type="checkbox" checked><span class="adj-name">${esc(it.name)}</span></label>
               <div class="adj-meta" data-meta></div>
+              ${it.base ? `<div class="adj-step">
+                <span style="font-size:0.78rem;color:var(--text-muted);white-space:nowrap;">重量</span>
+                <input type="number" class="input" data-grams inputmode="decimal" min="0" step="1" value="${it.base}" style="flex:1;min-width:0;">
+                <span style="font-size:0.8rem;">g</span>
+                <span style="font-size:0.7rem;color:var(--text-muted);white-space:nowrap;">AI 估 ${it.base}g</span>
+              </div>` : ''}
               <div class="adj-step">
                 <button type="button" class="btn btn-secondary btn-sm" data-d="-10">−10</button>
                 <input type="number" class="input" inputmode="numeric" min="0" max="500" step="5" value="100" style="flex:1;min-width:0;">
@@ -2656,8 +2668,10 @@ ${scaleInst}【重要辨識規則】：
           row.classList.toggle('off', !it.on);
           row.querySelector('[data-meta]').textContent =
             `${Math.round(it.kcal * r)} kcal · 蛋白 ${Math.round(it.p * r)} · 脂肪 ${Math.round(it.f * r)} · 碳水 ${Math.round(it.c * r)}`;
-          const inp = row.querySelector('input[type=number]');
-          if (document.activeElement !== inp) inp.value = it.pct;
+          const inp = row.querySelector('input[type=number]:not([data-grams])');
+          if (document.activeElement !== inp) inp.value = Math.round(it.pct);
+          const g = row.querySelector('[data-grams]');
+          if (g && document.activeElement !== g) g.value = Math.round(it.base * r * 10) / 10;
         });
         const t = totals();
         document.getElementById('adj-kcal').textContent = Math.round(t.kcal);
@@ -2668,7 +2682,13 @@ ${scaleInst}【重要辨識規則】：
 
       rows.forEach((row, i) => {
         row.querySelector('input[type=checkbox]').onchange = (e) => { items[i].on = e.target.checked; refresh(); };
-        row.querySelector('input[type=number]').oninput = (e) => { items[i].pct = clampPct(e.target.value); refresh(); };
+        row.querySelector('input[type=number]:not([data-grams])').oninput = (e) => { items[i].pct = clampPct(e.target.value); refresh(); };
+        const gEl = row.querySelector('[data-grams]');
+        if (gEl) gEl.oninput = (e) => {
+          const g = Math.max(0, Number(e.target.value) || 0);
+          items[i].pct = Math.min(500, g / items[i].base * 100);
+          refresh();
+        };
         row.querySelectorAll('[data-d]').forEach(b => {
           b.onclick = () => { items[i].pct = clampPct(items[i].pct + Number(b.dataset.d)); refresh(); };
         });
@@ -3558,7 +3578,7 @@ ${scaleInst}【重要辨識規則】：
     // ==========================================
     // 8. Auto-update check (改完檔案後，記得把 APP_VERSION 改成新的值)
     // ==========================================
-    const APP_VERSION = '2026-12-12.1';
+    const APP_VERSION = '2026-12-12.2';
 
     async function checkForAppUpdate() {
       try {

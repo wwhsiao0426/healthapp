@@ -2454,14 +2454,14 @@
       }
 
       // Otherwise show today's food list first, with Dual Buttons (+KCAL / -KCAL) at bottom
-      const listHtml = day.foods.map((f, idx) => {
+      const renderRow = (f, idx) => {
         const isNeg = Number(f.kcal) < 0;
         const kcalColor = isNeg ? 'var(--warning)' : 'var(--text)';
         const kcalPrefix = isNeg ? '' : '+';
         return `
         <div class="food-item" style="${isNeg ? 'border-color:rgba(245,158,11,0.35);background:rgba(245,158,11,0.06);' : ''}">
           <div style="flex:1;min-width:0;">
-            <div class="food-item-name" style="color:${kcalColor};">${mealBadge(f)}${esc(foodDisplayName(f))}</div>
+            <div class="food-item-name" style="color:${kcalColor};">${esc(foodDisplayName(f))}</div>
             <div class="food-item-meta">${kcalPrefix}${esc(f.kcal)} kcal ・ 蛋 ${esc(f.p)}g / 脂 ${esc(f.f)}g / 碳 ${esc(f.c)}g</div>
             ${foodItemLines(f)}
           </div>
@@ -2469,8 +2469,27 @@
             <button type="button" class="btn btn-secondary btn-sm" data-edit-f="${idx}">編輯</button>
             <button type="button" class="btn btn-danger btn-sm" data-del-f="${idx}">刪</button>
           </div>
-        </div>
-      `;
+        </div>`;
+      };
+      // 依餐別整合:同一餐不論輸入幾次都歸在同一組,組頭顯示該餐總計
+      const groups = [...MEALS, { key: '', label: '未分類', icon: '📝' }].map(m => ({ m, rows: [] }));
+      day.foods.forEach((f, idx) => {
+        const g = groups.find(x => x.m.key && x.m.key === f.meal) || groups[groups.length - 1];
+        g.rows.push({ f, idx });
+      });
+      const listHtml = groups.filter(g => g.rows.length).map(g => {
+        const t = g.rows.reduce((a, { f }) => ({
+          kcal: a.kcal + (Number(f.kcal) || 0), p: a.p + (Number(f.p) || 0),
+          f: a.f + (Number(f.f) || 0), c: a.c + (Number(f.c) || 0)
+        }), { kcal: 0, p: 0, f: 0, c: 0 });
+        return `
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:2px 2px 0;">
+            <span style="font-size:0.9rem;font-weight:800;color:var(--primary);">${g.m.icon} ${g.m.label}<span style="font-size:0.7rem;font-weight:600;color:var(--text-muted);"> (${g.rows.length} 筆)</span></span>
+            <span style="font-size:0.78rem;font-weight:700;">${Math.round(t.kcal)} kcal <span style="font-weight:500;color:var(--text-muted);">蛋${Math.round(t.p)}/脂${Math.round(t.f)}/碳${Math.round(t.c)}</span></span>
+          </div>
+          ${g.rows.map(({ f, idx }) => renderRow(f, idx)).join('')}
+        </div>`;
       }).join('');
 
       openModal(`
@@ -2478,8 +2497,7 @@
           <div class="modal-title">🍽️ 當日飲食紀錄 (${day.foods.length} 筆)</div>
           <button type="button" class="close-btn" id="btn-close-m">✕</button>
         </div>
-        ${mealSummaryHtml(day.foods)}
-        <div style="display:flex;flex-direction:column;gap:8px;max-height:48dvh;overflow-y:auto;">
+        <div style="display:flex;flex-direction:column;gap:8px;max-height:52dvh;overflow-y:auto;">
           ${listHtml}
         </div>
         <div class="row-2" style="gap:8px;">
@@ -3578,7 +3596,7 @@ ${scaleInst}【重要辨識規則】：
     // ==========================================
     // 8. Auto-update check (改完檔案後，記得把 APP_VERSION 改成新的值)
     // ==========================================
-    const APP_VERSION = '2026-12-12.2';
+    const APP_VERSION = '2026-12-16.1';
 
     async function checkForAppUpdate() {
       try {

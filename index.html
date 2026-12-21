@@ -850,6 +850,12 @@
       <button type="button" class="btn btn-primary btn-sm" id="btn-banner-update-weight">更新體重</button>
     </div>
 
+    <!-- Skipped-day banner -->
+    <div class="weight-banner hidden" id="skip-banner" style="background:rgba(244,114,182,0.12);border-color:rgba(244,114,182,0.4);">
+      <span>🎉 這天設為「不計入」，不列入近 7 日統計</span>
+      <button type="button" class="btn btn-secondary btn-sm" id="btn-skip-undo">恢復計入</button>
+    </div>
+
     <!-- API Key Setup Prompt -->
     <div class="api-alert hidden" id="api-alert">
       <span>尚未設定 Gemini API Key，拍照與 AI 推薦功能暫停。</span>
@@ -1113,8 +1119,8 @@
 
     // 記錄每天內容的快照；內容有變動的那天，更新 updatedAt（供雲端合併時判斷誰較新）
     const daySnap = {};
-    const daySig = d => JSON.stringify([d.foods || [], d.workouts || [], d.waterHistory || []]);
-    const dayIsEmpty = d => !(d.foods || []).length && !(d.workouts || []).length && !(d.waterHistory || []).length;
+    const daySig = d => JSON.stringify([d.foods || [], d.workouts || [], d.waterHistory || [], d.skipped ? 1 : 0]);
+    const dayIsEmpty = d => !(d.foods || []).length && !(d.workouts || []).length && !(d.waterHistory || []).length && !d.skipped;
     function resetDaySnap() {
       for (const k of Object.keys(daySnap)) delete daySnap[k];
       for (const [k, d] of Object.entries(state.days || {})) daySnap[k] = daySig(d);
@@ -1366,11 +1372,14 @@
     function getSevenDayDeficitStats(endDateStr) {
       let totalDeficit = 0;
       let activeDays = 0;
+      let skippedDays = 0;
       let targetWeeklyDeficit = Math.max(700, (Number(state.profile.deficit) || 300) * 7);
 
       for (let i = 0; i < 7; i++) {
         const dStr = shiftDateStr(endDateStr, -i);
         const day = state.days[dStr];
+        // 放縱日 / 不計入的日子：完全略過
+        if (day && day.skipped) { skippedDays++; continue; }
         // Count days where user logged food or workout
         if (day && ((day.foods && day.foods.length > 0) || (day.workouts && day.workouts.length > 0))) {
           const s = getDailySummary(dStr);
@@ -1382,6 +1391,7 @@
       return {
         totalDeficit: Math.round(totalDeficit),
         activeDays,
+        skippedDays,
         targetWeeklyDeficit,
         estFatKg: (totalDeficit / 7700)
       };
@@ -1651,6 +1661,18 @@
       return parts.length ? `<div style="display:flex;flex-wrap:wrap;gap:4px 12px;font-size:0.75rem;color:var(--text-muted);">${parts.join('')}</div>` : '';
     }
 
+    // 放縱日 / 不計入統計：這天的資料仍保留，但不列入近 7 日累積赤字
+    function skipDayButtonHtml(day) {
+      return `<button type="button" class="btn btn-secondary btn-block" id="btn-toggle-skip">${day.skipped ? '↩️ 恢復這天列入統計' : '🎉 這天不計入統計（放縱日）'}</button>`;
+    }
+    function toggleSkipDay() {
+      const day = getDayData(currentDate);
+      if (day.skipped) delete day.skipped; else day.skipped = true;
+      saveState();
+      closeModal();
+      showToast(day.skipped ? '已設為不計入統計' : '已恢復列入統計');
+    }
+
     // 餐點若帶有逐項明細(items),把每一項分行列出
     function foodItemLines(f) {
       if (!Array.isArray(f.items) || f.items.length < 2) return '';
@@ -1668,6 +1690,10 @@
       }
       return f.name;
     }
+
+    document.addEventListener('click', (e) => {
+      if (e.target && e.target.id === 'btn-skip-undo') toggleSkipDay();
+    });
 
     function renderAll() {
       const p = state.profile;
@@ -1687,6 +1713,9 @@
       } else {
         dot.className = 'sync-dot';
       }
+
+      // Skipped-day banner
+      document.getElementById('skip-banner').classList.toggle('hidden', !day.skipped);
 
       // API Alert
       document.getElementById('api-alert').classList.toggle('hidden', Boolean(p.geminiApiKey));
@@ -1837,7 +1866,7 @@
         kg7dEl.textContent = Math.max(0, stats7d.estFatKg).toFixed(2);
       }
       if (days7dEl) {
-        days7dEl.textContent = `有紀錄 ${stats7d.activeDays}/7 天`;
+        days7dEl.textContent = `有紀錄 ${stats7d.activeDays}/7 天${stats7d.skippedDays ? `・略過 ${stats7d.skippedDays} 天` : ''}`;
       }
     }
 
@@ -2426,7 +2455,9 @@
             </button>` : ''}
           </div>
           ${day.foods.length > 0 ? `<button type="button" class="btn btn-secondary btn-block" id="btn-back-list">← 返回今日飲食清單 (${day.foods.length} 筆)</button>` : ''}
+          ${skipDayButtonHtml(day)}
         `);
+        document.getElementById('btn-toggle-skip').onclick = toggleSkipDay;
 
         document.getElementById('btn-close-m').onclick = () => {
           if (day.foods.length > 0) openFoodHubModal(false);
@@ -2504,7 +2535,9 @@
           <button type="button" class="btn btn-primary" id="btn-go-add-meal" style="padding:12px 8px;">＋ 增加食物 (+KCAL)</button>
           <button type="button" class="btn" id="btn-go-deduct-meal" style="padding:12px 8px;background:rgba(245,158,11,0.18);border:1px solid rgba(245,158,11,0.5);color:var(--warn-text);">－ 剩餘食物 (-KCAL)</button>
         </div>
+        ${skipDayButtonHtml(day)}
       `);
+      document.getElementById('btn-toggle-skip').onclick = toggleSkipDay;
 
       document.getElementById('btn-close-m').onclick = closeModal;
       document.getElementById('btn-go-add-meal').onclick = () => openFoodHubModal(true, 'add');
@@ -3596,7 +3629,7 @@ ${scaleInst}【重要辨識規則】：
     // ==========================================
     // 8. Auto-update check (改完檔案後，記得把 APP_VERSION 改成新的值)
     // ==========================================
-    const APP_VERSION = '2026-12-16.1';
+    const APP_VERSION = '2026-12-21.1';
 
     async function checkForAppUpdate() {
       try {
